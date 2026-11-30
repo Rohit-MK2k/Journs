@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { HabitMemoryService } from './services/habit-memory.service';
-import { FirestoreHabitMemoryStore } from './infrastructure/repositories/firestore-habit-memory.store';
+import { PostgresHabitMemoryStore } from './infrastructure/repositories/postgres-habit-memory.store';
 import { HabitMemoryCronService } from './infrastructure/jobs/habit-memory.cron';
 import { HabitMemoryStore } from './interfaces/habit-memory-store.interface';
 import { HabitMemoryController } from './presentation/controllers/habit-memory.controller';
@@ -14,7 +14,7 @@ import { AIProvider } from '@journ/common';
   providers: [
     {
       provide: 'HabitMemoryStore',
-      useClass: FirestoreHabitMemoryStore,
+      useClass: PostgresHabitMemoryStore,
     },
     {
       provide: HabitMemoryService,

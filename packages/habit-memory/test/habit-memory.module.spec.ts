@@ -22,7 +22,7 @@ import { HabitMemoryModule } from '@journ/habit-memory/habit-memory.module';
 import { HabitMemoryController } from '@journ/habit-memory/presentation/controllers/habit-memory.controller';
 import { HabitMemoryService } from '@journ/habit-memory/services/habit-memory.service';
 import { HabitMemoryCronService } from '@journ/habit-memory/infrastructure/jobs/habit-memory.cron';
-import { FirestoreHabitMemoryStore } from '@journ/habit-memory/infrastructure/repositories/firestore-habit-memory.store';
+import { PostgresHabitMemoryStore } from '@journ/habit-memory/infrastructure/repositories/postgres-habit-memory.store';
 
 describe('HabitMemoryModule', () => {
   /**
@@ -52,6 +52,6 @@ describe('HabitMemoryModule', () => {
     expect(moduleRef.get(HabitMemoryController)).toBeDefined();
     expect(moduleRef.get(HabitMemoryService)).toBeDefined();
     expect(moduleRef.get(HabitMemoryCronService)).toBeDefined();
-    expect(moduleRef.get('HabitMemoryStore')).toBeInstanceOf(FirestoreHabitMemoryStore);
+    expect(moduleRef.get('HabitMemoryStore')).toBeInstanceOf(PostgresHabitMemoryStore);
   });
 });
