@@ -1,4 +1,5 @@
 import { Test } from '@nestjs/testing';
+import { CommonModule } from '@journ/common';
 
 jest.mock('firebase-admin/auth', () => ({
   getAuth: jest.fn(),
@@ -11,7 +12,7 @@ jest.mock('firebase-admin/firestore', () => ({
 import { AccountModule } from '@journ/account/account.module';
 import { AccountController } from '@journ/account/presentation/controllers/account.controller';
 import { AccountService } from '@journ/account/services/account.service';
-import { FirestoreAccountRepository } from '@journ/account/infrastructure/repositories/firestore-account.repository';
+import { PostgresAccountRepository } from '@journ/account/infrastructure/repositories/postgres-account.repository';
 import { FirebaseAuthProvider } from '@journ/account/infrastructure/providers/firebase-auth.provider';
 
 describe('AccountModule', () => {
@@ -22,7 +23,7 @@ describe('AccountModule', () => {
    */
   it('should compile AccountModule and resolve controllers and providers', async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [AccountModule],
+      imports: [CommonModule, AccountModule],
     })
       .overrideProvider('EntryRepository')
       .useValue({ deleteAll: jest.fn() })
@@ -33,7 +34,7 @@ describe('AccountModule', () => {
     expect(moduleRef).toBeDefined();
     expect(moduleRef.get(AccountController)).toBeDefined();
     expect(moduleRef.get(AccountService)).toBeDefined();
-    expect(moduleRef.get('AccountRepository')).toBeInstanceOf(FirestoreAccountRepository);
+    expect(moduleRef.get('AccountRepository')).toBeInstanceOf(PostgresAccountRepository);
     expect(moduleRef.get('AuthProvider')).toBeInstanceOf(FirebaseAuthProvider);
   });
 });

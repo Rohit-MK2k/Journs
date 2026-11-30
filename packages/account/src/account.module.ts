@@ -1,15 +1,17 @@
 import { Module } from '@nestjs/common';
+import { CommonModule } from '@journ/common';
 import { AccountController } from './presentation/controllers/account.controller';
 import { AccountService } from './services/account.service';
-import { FirestoreAccountRepository } from './infrastructure/repositories/firestore-account.repository';
+import { PostgresAccountRepository } from './infrastructure/repositories/postgres-account.repository';
 import { FirebaseAuthProvider } from './infrastructure/providers/firebase-auth.provider';
 
 @Module({
+  imports: [CommonModule],
   controllers: [AccountController],
   providers: [
     {
       provide: 'AccountRepository',
-      useClass: FirestoreAccountRepository,
+      useClass: PostgresAccountRepository,
     },
     {
       provide: 'AuthProvider',
