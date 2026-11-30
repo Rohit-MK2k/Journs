@@ -5,11 +5,13 @@ import { v1 } from '@google-cloud/aiplatform';
 
 import { FirebaseStorageProvider } from './infrastructure/providers/firebase-storage.provider';
 import { HealthController } from './presentation/controllers/health.controller';
+import { databaseProvider, DATABASE_CONNECTION } from './infrastructure/database';
 
 @Global()
 @Module({
   controllers: [HealthController],
   providers: [
+    databaseProvider,
     {
       provide: 'GENAI_CLIENT',
       useFactory: () => {
@@ -54,6 +56,6 @@ import { HealthController } from './presentation/controllers/health.controller';
       useClass: FirebaseStorageProvider,
     },
   ],
-  exports: ['AIProvider', 'GENAI_CLIENT', 'VERTEX_INDEX_CLIENT', 'VERTEX_MATCH_CLIENT', 'StorageProvider'],
+  exports: [DATABASE_CONNECTION, 'AIProvider', 'GENAI_CLIENT', 'VERTEX_INDEX_CLIENT', 'VERTEX_MATCH_CLIENT', 'StorageProvider'],
 })
 export class CommonModule {}

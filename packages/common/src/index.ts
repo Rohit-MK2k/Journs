@@ -5,6 +5,7 @@ export * from './decorators';
 export * from './infrastructure/firebase/firebase.config';
 export * from './infrastructure/providers/firebase-storage.provider';
 export * from './infrastructure/providers/gemini-ai.provider';
+export * from './infrastructure/database';
 export * from './presentation/controllers/health.controller';
 export * from './presentation/filters/domain-exception.filter';
 export * from './utils';
