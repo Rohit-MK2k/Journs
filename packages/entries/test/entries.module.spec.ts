@@ -6,8 +6,8 @@ import { SearchController } from '@journ/entries/presentation/controllers/search
 import { EntryService } from '@journ/entries/services/entry.service';
 import { SemanticSearchService } from '@journ/entries/services/semantic-search.service';
 import { AttachmentCleanupCronService } from '@journ/entries/services/attachment-cleanup-cron.service';
-import { FirestoreEntryRepository } from '@journ/entries/infrastructure/repositories/firestore-entry.repository';
-import { FirestorePendingAttachmentRepository } from '@journ/entries/infrastructure/repositories/firestore-pending-attachment.repository';
+import { PostgresEntryRepository } from '@journ/entries/infrastructure/repositories/postgres-entry.repository';
+import { PostgresPendingAttachmentRepository } from '@journ/entries/infrastructure/repositories/postgres-pending-attachment.repository';
 import { FirestoreCosineVectorSearchProvider } from '@journ/entries/infrastructure/providers/firestore-cosine-vector-search.provider';
 
 describe('EntriesModule', () => {
@@ -38,8 +38,8 @@ describe('EntriesModule', () => {
     expect(moduleRef.get(EntryService)).toBeDefined();
     expect(moduleRef.get(SemanticSearchService)).toBeDefined();
     expect(moduleRef.get(AttachmentCleanupCronService)).toBeDefined();
-    expect(moduleRef.get('EntryRepository')).toBeInstanceOf(FirestoreEntryRepository);
-    expect(moduleRef.get('PendingAttachmentRepository')).toBeInstanceOf(FirestorePendingAttachmentRepository);
+    expect(moduleRef.get('EntryRepository')).toBeInstanceOf(PostgresEntryRepository);
+    expect(moduleRef.get('PendingAttachmentRepository')).toBeInstanceOf(PostgresPendingAttachmentRepository);
     expect(moduleRef.get('VectorSearchProvider')).toBeInstanceOf(FirestoreCosineVectorSearchProvider);
   });
 });

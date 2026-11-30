@@ -4,24 +4,25 @@ import { SearchController } from './presentation/controllers/search.controller';
 import { EntryService } from './services/entry.service';
 import { SemanticSearchService } from './services/semantic-search.service';
 import { AttachmentCleanupCronService } from './services/attachment-cleanup-cron.service';
-import { FirestoreEntryRepository } from './infrastructure/repositories/firestore-entry.repository';
-import { FirestorePendingAttachmentRepository } from './infrastructure/repositories/firestore-pending-attachment.repository';
+import { PostgresEntryRepository } from './infrastructure/repositories/postgres-entry.repository';
+import { PostgresPendingAttachmentRepository } from './infrastructure/repositories/postgres-pending-attachment.repository';
 import { FirestoreCosineVectorSearchProvider } from './infrastructure/providers/firestore-cosine-vector-search.provider';
 import { EntryRepository } from './interfaces/entry-repository.interface';
 import { PendingAttachmentRepository } from './interfaces/pending-attachment-repository.interface';
 import { VectorSearchProvider } from './interfaces/vector-search-provider.interface';
-import { AIProvider } from '@journ/common';
+import { AIProvider, CommonModule } from '@journ/common';
 
 @Module({
+  imports: [CommonModule],
   controllers: [EntriesController, SearchController],
   providers: [
     {
       provide: 'EntryRepository',
-      useClass: FirestoreEntryRepository,
+      useClass: PostgresEntryRepository,
     },
     {
       provide: 'PendingAttachmentRepository',
-      useClass: FirestorePendingAttachmentRepository,
+      useClass: PostgresPendingAttachmentRepository,
     },
     {
       provide: 'VectorSearchProvider',
