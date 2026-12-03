@@ -20,7 +20,6 @@ describe('CommonModule', () => {
     expect(moduleRef.get('AIProvider')).toBeInstanceOf(GeminiAIProvider);
     expect(moduleRef.get('StorageProvider')).toBeInstanceOf(FirebaseStorageProvider);
     expect(moduleRef.get('GENAI_CLIENT')).toBeDefined();
-    expect(moduleRef.get('VERTEX_INDEX_CLIENT')).toBeDefined();
-    expect(moduleRef.get('VERTEX_MATCH_CLIENT')).toBeDefined();
+    expect(moduleRef.get('DATABASE_CONNECTION')).toBeDefined();
   });
 });
