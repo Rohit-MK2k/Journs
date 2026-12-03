@@ -41,10 +41,6 @@ describe('AppModule Integration', () => {
       .useValue({})
       .overrideProvider('GENAI_CLIENT')
       .useValue({})
-      .overrideProvider('VERTEX_INDEX_CLIENT')
-      .useValue({})
-      .overrideProvider('VERTEX_MATCH_CLIENT')
-      .useValue({})
       .compile();
   });
 
