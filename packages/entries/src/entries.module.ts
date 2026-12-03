@@ -6,7 +6,7 @@ import { SemanticSearchService } from './services/semantic-search.service';
 import { AttachmentCleanupCronService } from './services/attachment-cleanup-cron.service';
 import { PostgresEntryRepository } from './infrastructure/repositories/postgres-entry.repository';
 import { PostgresPendingAttachmentRepository } from './infrastructure/repositories/postgres-pending-attachment.repository';
-import { FirestoreCosineVectorSearchProvider } from './infrastructure/providers/firestore-cosine-vector-search.provider';
+import { PgVectorSearchProvider } from './infrastructure/providers/pg-vector-search.provider';
 import { EntryRepository } from './interfaces/entry-repository.interface';
 import { PendingAttachmentRepository } from './interfaces/pending-attachment-repository.interface';
 import { VectorSearchProvider } from './interfaces/vector-search-provider.interface';
@@ -26,7 +26,7 @@ import { AIProvider, CommonModule } from '@journ/common';
     },
     {
       provide: 'VectorSearchProvider',
-      useClass: FirestoreCosineVectorSearchProvider,
+      useClass: PgVectorSearchProvider,
     },
     {
       provide: EntryService,

@@ -8,7 +8,7 @@ import { SemanticSearchService } from '@journ/entries/services/semantic-search.s
 import { AttachmentCleanupCronService } from '@journ/entries/services/attachment-cleanup-cron.service';
 import { PostgresEntryRepository } from '@journ/entries/infrastructure/repositories/postgres-entry.repository';
 import { PostgresPendingAttachmentRepository } from '@journ/entries/infrastructure/repositories/postgres-pending-attachment.repository';
-import { FirestoreCosineVectorSearchProvider } from '@journ/entries/infrastructure/providers/firestore-cosine-vector-search.provider';
+import { PgVectorSearchProvider } from '@journ/entries/infrastructure/providers/pg-vector-search.provider';
 
 describe('EntriesModule', () => {
   /**
@@ -26,10 +26,6 @@ describe('EntriesModule', () => {
       .useValue({ generateUploadUrl: jest.fn(), deleteFile: jest.fn(), getSignedReadUrl: jest.fn() })
       .overrideProvider('GENAI_CLIENT')
       .useValue({ models: { embedContent: jest.fn() } })
-      .overrideProvider('VERTEX_INDEX_CLIENT')
-      .useValue({})
-      .overrideProvider('VERTEX_MATCH_CLIENT')
-      .useValue({})
       .compile();
 
     expect(moduleRef).toBeDefined();
@@ -40,6 +36,6 @@ describe('EntriesModule', () => {
     expect(moduleRef.get(AttachmentCleanupCronService)).toBeDefined();
     expect(moduleRef.get('EntryRepository')).toBeInstanceOf(PostgresEntryRepository);
     expect(moduleRef.get('PendingAttachmentRepository')).toBeInstanceOf(PostgresPendingAttachmentRepository);
-    expect(moduleRef.get('VectorSearchProvider')).toBeInstanceOf(FirestoreCosineVectorSearchProvider);
+    expect(moduleRef.get('VectorSearchProvider')).toBeInstanceOf(PgVectorSearchProvider);
   });
 });
