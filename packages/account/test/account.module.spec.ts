@@ -5,10 +5,6 @@ jest.mock('firebase-admin/auth', () => ({
   getAuth: jest.fn(),
 }));
 
-jest.mock('firebase-admin/firestore', () => ({
-  getFirestore: jest.fn(),
-}));
-
 import { AccountModule } from '@journ/account/account.module';
 import { AccountController } from '@journ/account/presentation/controllers/account.controller';
 import { AccountService } from '@journ/account/services/account.service';

@@ -3,13 +3,3 @@ jest.mock('firebase-admin/auth', () => ({
     deleteUser: jest.fn(),
   })),
 }));
-
-jest.mock('firebase-admin/firestore', () => ({
-  getFirestore: jest.fn(() => ({
-    collection: jest.fn(() => ({
-      doc: jest.fn(() => ({
-        delete: jest.fn(),
-      })),
-    })),
-  })),
-}));
