@@ -1,7 +1,8 @@
-import { initializeFirebaseAdmin } from '@journ/common';
-import { getFirestore } from 'firebase-admin/firestore';
-import { GoogleGenAI } from '@google/genai';
 import * as path from 'path';
+import { eq } from 'drizzle-orm';
+import { GoogleGenAI } from '@google/genai';
+import { databaseProvider, DrizzleDatabase, entries } from '@journ/common';
+import { PgVectorSearchProvider, Entry } from '@journ/entries';
 
 // Load environment variables
 if (typeof process.loadEnvFile === 'function') {
@@ -10,36 +11,23 @@ if (typeof process.loadEnvFile === 'function') {
   } catch {}
 }
 
-const projectId = process.env.GCP_PROJECT_ID ? process.env.GCP_PROJECT_ID : 'journ-app-bb240';
 const geminiApiKey = process.env.GEMINI_API_KEY ? process.env.GEMINI_API_KEY : '';
+const projectId = process.env.GCP_PROJECT_ID ? process.env.GCP_PROJECT_ID : '';
 
-// 1. Initialize Firebase Admin
-initializeFirebaseAdmin();
-const db = getFirestore();
-
-// 2. Initialize Gemini Client
-const ai = process.env.GCP_PROJECT_ID
-  ? new GoogleGenAI({ vertexai: true, project: projectId, location: 'global' })
+const ai = projectId
+  ? new GoogleGenAI({ vertexai: true, project: projectId, location: process.env.GENAI_LOCATION || 'global' })
   : new GoogleGenAI({ vertexai: false, apiKey: geminiApiKey });
 
-async function embedText(text: string): Promise<number[]> {
-  const response = await ai.models.embedContent({
-    model: 'gemini-embedding-2',
-    contents: text,
-    config: {
-      outputDimensionality: 768,
-    },
-  });
-  return response.embeddings?.[0]?.values || [];
-}
-
 async function run() {
-  console.log('--- Starting Firestore Cosine Vector Re-Indexing ---');
+  console.log('--- Starting PostgreSQL pgvector Re-Indexing ---');
 
-  const snapshot = await db.collectionGroup('entries').get();
-  console.log(`Found ${snapshot.docs.length} total entries in Firestore.`);
+  const db = (databaseProvider as any).useFactory() as DrizzleDatabase;
+  const vectorSearch = new PgVectorSearchProvider(ai, db);
 
-  if (snapshot.empty) {
+  const rows = await db.select().from(entries);
+  console.log(`Found ${rows.length} total entries in PostgreSQL.`);
+
+  if (rows.length === 0) {
     console.log('No entries found to index.');
     return;
   }
@@ -48,46 +36,52 @@ async function run() {
   let skippedCount = 0;
   let failedCount = 0;
 
-  for (let i = 0; i < snapshot.docs.length; i++) {
-    const doc = snapshot.docs[i];
-    const data = doc.data();
-    const entryId = doc.id;
-    const text = data.text;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
 
-    if (!text || typeof text !== 'string' || text.trim().length === 0) {
-      console.log(`[${i + 1}/${snapshot.docs.length}] Skipping entry ${entryId}: empty text.`);
+    if (!row.text || row.text.trim().length === 0) {
+      console.log(`[${i + 1}/${rows.length}] Skipping entry ${row.id}: empty text.`);
       skippedCount++;
       continue;
     }
 
-    try {
-      const embedding = await embedText(text);
-      if (!embedding.length) {
-        console.warn(`[${i + 1}/${snapshot.docs.length}] Embedding returned empty for entry ${entryId}.`);
-        failedCount++;
-        continue;
-      }
+    const entry: Entry = {
+      id: row.id,
+      uid: row.userId,
+      date: row.entryDate,
+      text: row.text,
+      summary: row.summary ?? undefined,
+      vectorIndexed: row.vectorIndexed,
+      lastAutosaveAt: row.lastAutosaveAt ?? undefined,
+      attachments: [],
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
 
-      await doc.ref.update({
-        embedding,
-        vectorIndexed: true,
-      });
+    try {
+      await vectorSearch.indexEntry(row.userId, entry);
+      await db
+        .update(entries)
+        .set({ vectorIndexed: true })
+        .where(eq(entries.id, row.id));
 
       indexedCount++;
-      console.log(`[${i + 1}/${snapshot.docs.length}] Stored ${embedding.length}-dim embedding in Firestore for entry ${entryId}`);
+      console.log(`[${i + 1}/${rows.length}] Stored pgvector embedding for entry ${row.id}`);
     } catch (err: any) {
       failedCount++;
-      console.error(`[${i + 1}/${snapshot.docs.length}] Failed to index entry ${entryId}:`, err.message);
+      console.error(`[${i + 1}/${rows.length}] Failed to index entry ${row.id}:`, err.message);
     }
   }
 
-  console.log('\n--- Cosine Vector Re-Indexing Complete ---');
+  console.log('\n--- pgvector Re-Indexing Complete ---');
   console.log(`Successfully indexed: ${indexedCount}`);
   console.log(`Skipped (empty text): ${skippedCount}`);
   console.log(`Failed: ${failedCount}`);
 }
 
-run().catch((err) => {
-  console.error('Fatal error during reindexing:', err);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('Fatal error during reindexing:', err);
+    process.exit(1);
+  });

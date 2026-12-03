@@ -1,11 +1,16 @@
 import * as path from 'path';
 import * as readline from 'readline';
-import { initializeFirebaseAdmin, GeminiAIProvider } from '@journ/common';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleGenAI } from '@google/genai';
-import { HabitMemoryService, FirestoreHabitMemoryStore } from '@journ/habit-memory';
-import { FirestoreEntryRepository } from '@journ/entries';
+import {
+  initializeFirebaseAdmin,
+  GeminiAIProvider,
+  databaseProvider,
+  DrizzleDatabase,
+  users,
+} from '@journ/common';
+import { HabitMemoryService, PostgresHabitMemoryStore } from '@journ/habit-memory';
+import { PostgresEntryRepository } from '@journ/entries';
 
 // Load environment variables
 if (typeof process.loadEnvFile === 'function') {
@@ -31,10 +36,10 @@ async function run() {
   console.log('=== Journ Force Habit Generation ===\n');
 
   const auth = getAuth();
-  const db = getFirestore();
+  const db = (databaseProvider as any).useFactory() as DrizzleDatabase;
 
-  // 1. Fetch available users
-  console.log('Fetching users from Firebase Auth and Firestore...');
+  // 1. Fetch available users from Firebase Auth and PostgreSQL
+  console.log('Fetching users from Firebase Auth and PostgreSQL...');
   const userMap = new Map<string, { uid: string; email?: string; displayName?: string }>();
 
   try {
@@ -47,21 +52,24 @@ async function run() {
   }
 
   try {
-    const entriesSnap = await db.collectionGroup('entries').select('uid').get();
-    for (const doc of entriesSnap.docs) {
-      const uid = doc.data().uid;
-      if (uid && !userMap.has(uid)) {
-        userMap.set(uid, { uid });
+    const pgUsers = await db.select().from(users);
+    for (const u of pgUsers) {
+      if (!userMap.has(u.id)) {
+        userMap.set(u.id, {
+          uid: u.id,
+          email: u.email ?? undefined,
+          displayName: u.name ?? undefined,
+        });
       }
     }
   } catch (err: any) {
-    // collectionGroup scan fallback if no index
+    console.warn('Could not list PostgreSQL users:', err.message);
   }
 
   const usersList = Array.from(userMap.values());
 
   if (usersList.length === 0) {
-    console.error('No users found in Firebase Auth or Firestore.');
+    console.error('No users found in Firebase Auth or PostgreSQL.');
     process.exit(1);
   }
 
@@ -111,8 +119,8 @@ async function run() {
       });
 
   const aiProvider = new GeminiAIProvider(aiClient);
-  const entryRepo = new FirestoreEntryRepository();
-  const habitStore = new FirestoreHabitMemoryStore();
+  const entryRepo = new PostgresEntryRepository(db);
+  const habitStore = new PostgresHabitMemoryStore(db);
   const habitService = new HabitMemoryService(entryRepo, habitStore, aiProvider);
 
   // Check entries for user
@@ -144,10 +152,12 @@ async function run() {
     console.log(`Vocabulary:    ${memory.writingHabits.vocabulary}`);
   }
   console.log(`\nUpdated At:    ${memory.updatedAt.toISOString()}`);
-  console.log(`Persisted to Firestore at: users/${selectedUid}/habitMemory/default`);
+  console.log(`Persisted to PostgreSQL table: habit_memories (user_id=${selectedUid})`);
 }
 
-run().catch((err) => {
-  console.error('Fatal error during habit generation:', err);
-  process.exit(1);
-});
+run()
+  .then(() => process.exit(0))
+  .catch((err) => {
+    console.error('Fatal error during habit generation:', err);
+    process.exit(1);
+  });
