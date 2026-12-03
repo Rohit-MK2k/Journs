@@ -7,17 +7,6 @@ jest.mock('firebase-admin/auth', () => ({
   })),
 }));
 
-jest.mock('firebase-admin/firestore', () => ({
-  getFirestore: jest.fn(() => ({
-    collection: jest.fn(() => ({
-      doc: jest.fn(() => ({
-        get: jest.fn(),
-        set: jest.fn(),
-      })),
-    })),
-  })),
-}));
-
 import { HabitMemoryModule } from '@journ/habit-memory/habit-memory.module';
 import { HabitMemoryController } from '@journ/habit-memory/presentation/controllers/habit-memory.controller';
 import { HabitMemoryService } from '@journ/habit-memory/services/habit-memory.service';
@@ -41,10 +30,6 @@ describe('HabitMemoryModule', () => {
       .overrideProvider('StorageProvider')
       .useValue({})
       .overrideProvider('GENAI_CLIENT')
-      .useValue({})
-      .overrideProvider('VERTEX_INDEX_CLIENT')
-      .useValue({})
-      .overrideProvider('VERTEX_MATCH_CLIENT')
       .useValue({})
       .compile();
 
