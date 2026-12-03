@@ -6,6 +6,8 @@ import {
   integer,
   doublePrecision,
   jsonb,
+  vector,
+  index,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -141,11 +143,37 @@ export const habitMemories = pgTable('habit_memories', {
     .notNull(),
 });
 
+/** Normalized pgvector embeddings for semantic search */
+export const entryEmbeddings = pgTable(
+  'entry_embeddings',
+  {
+    entryId: text('entry_id')
+      .primaryKey()
+      .references(() => entries.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    model: text('model').notNull(),
+    embedding: vector('embedding', { dimensions: 768 }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('entry_embeddings_hnsw_idx').using(
+      'hnsw',
+      table.embedding.op('vector_cosine_ops'),
+    ),
+    index('entry_embeddings_user_model_idx').on(table.userId, table.model),
+  ],
+);
+
 /** Relations definitions for Drizzle relational queries */
 export const usersRelations = relations(users, ({ many, one }) => ({
   entries: many(entries),
   pendingAttachments: many(pendingAttachments),
   chatMessages: many(chatMessages),
+  entryEmbeddings: many(entryEmbeddings),
   habitMemory: one(habitMemories, {
     fields: [users.id],
     references: [habitMemories.userId],
@@ -156,6 +184,10 @@ export const entriesRelations = relations(entries, ({ one, many }) => ({
   user: one(users, {
     fields: [entries.userId],
     references: [users.id],
+  }),
+  embedding: one(entryEmbeddings, {
+    fields: [entries.id],
+    references: [entryEmbeddings.entryId],
   }),
   photos: many(entryPhotos),
   voices: many(entryVoices),
@@ -217,6 +249,17 @@ export const chatMessagesRelations = relations(chatMessages, ({ one }) => ({
 export const habitMemoriesRelations = relations(habitMemories, ({ one }) => ({
   user: one(users, {
     fields: [habitMemories.userId],
+    references: [users.id],
+  }),
+}));
+
+export const entryEmbeddingsRelations = relations(entryEmbeddings, ({ one }) => ({
+  entry: one(entries, {
+    fields: [entryEmbeddings.entryId],
+    references: [entries.id],
+  }),
+  user: one(users, {
+    fields: [entryEmbeddings.userId],
     references: [users.id],
   }),
 }));
