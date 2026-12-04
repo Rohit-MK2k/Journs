@@ -10,6 +10,6 @@ module.exports = {
     '^@journ/common$': '<rootDir>/src/index'
   },
   transformIgnorePatterns: [
-    'node_modules/(?!@nestjs|@firebase|firebase-admin|jose|jwks-rsa)'
+    'node_modules/(?!@nestjs|jose|jwks-rsa)'
   ]
 };

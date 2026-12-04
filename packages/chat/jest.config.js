@@ -17,6 +17,6 @@ module.exports = {
   },
   setupFiles: ['<rootDir>/test/setup.ts'],
   transformIgnorePatterns: [
-    'node_modules/(?!@nestjs|@firebase|firebase-admin|jose|jwks-rsa)'
+    'node_modules/(?!@nestjs|jose|jwks-rsa)'
   ]
 };

@@ -3,10 +3,6 @@ import { CronController } from '@journ/cron/presentation/controllers/cron.contro
 import { HabitMemoryCronService } from '@journ/habit-memory';
 import { AttachmentCleanupCronService } from '@journ/entries';
 
-jest.mock('firebase-admin/auth', () => ({
-  getAuth: jest.fn(),
-}));
-
 describe('CronController', () => {
   let controller: CronController;
   let habitCronMock: jest.Mocked<Partial<HabitMemoryCronService>>;
