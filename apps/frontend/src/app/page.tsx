@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { getAuth, onAuthStateChanged, User } from "firebase/auth";
+import { authClient } from "@/lib/auth-client";
 import AuthGuard from "@/components/AuthGuard";
 import { apiClient } from "@/lib/apiClient";
 import useSWR from "swr";
@@ -61,20 +61,10 @@ export default function MainDashboard() {
   const [activeTab, setActiveTab] = useState<'today' | 'past'>('today');
   const [isSaving, setIsSaving] = useState(false);
   const [activeLightboxImage, setActiveLightboxImage] = useState<string | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
 
-  useEffect(() => {
-    const auth = getAuth();
-    if (auth.currentUser) {
-      setUser(auth.currentUser);
-    }
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const displayName = user?.displayName || user?.email?.split("@")[0] || "User";
+  const displayName = user?.name || user?.email?.split("@")[0] || "User";
   const initials = (displayName || "U")
     .split(" ")
     .map((n) => n[0])
@@ -610,8 +600,8 @@ export default function MainDashboard() {
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
             </Link>
             <Link href="/settings" className="w-8 h-8 rounded-full bg-subtle overflow-hidden border border-border flex items-center justify-center hover:border-primary/50 transition-colors" aria-label="Settings & Profile">
-              {user?.photoURL ? (
-                <img src={user.photoURL} alt={displayName} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+              {user?.image ? (
+                <img src={user.image} alt={displayName} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
               ) : (
                 <span className="text-xs font-medium text-primary">{initials}</span>
               )}
@@ -761,8 +751,8 @@ export default function MainDashboard() {
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </Link>
           <Link href="/settings" className="w-8 h-8 rounded-full bg-subtle overflow-hidden border border-border flex items-center justify-center hover:border-primary/50 transition-colors" aria-label="Settings & Profile">
-            {user?.photoURL ? (
-              <img src={user.photoURL} alt={displayName} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
+            {user?.image ? (
+              <img src={user.image} alt={displayName} className="w-full h-full object-cover" referrerPolicy="no-referrer" />
             ) : (
               <span className="text-xs font-medium text-primary">{initials}</span>
             )}

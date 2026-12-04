@@ -1,24 +1,27 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom';
 
-jest.mock('firebase/auth', () => {
-  const onAuthStateChangedMock = jest.fn((authOrCb, cb) => {
-    const callback = typeof authOrCb === 'function' ? authOrCb : cb;
-    if (callback) callback({ uid: 'mock-user' });
-    return () => {};
-  });
-  return {
-    getAuth: jest.fn(() => ({
-      currentUser: { uid: 'mock-user', getIdToken: jest.fn().mockResolvedValue('mock-token') },
-      onAuthStateChanged: onAuthStateChangedMock,
-    })),
-    GoogleAuthProvider: jest.fn(),
-    signInWithPopup: jest.fn(),
-    signOut: jest.fn(),
-    signInWithRedirect: jest.fn(),
-    getRedirectResult: jest.fn().mockResolvedValue(null),
-    onAuthStateChanged: onAuthStateChangedMock,
-  };
-});
+const mockSessionUser = {
+  id: 'mock-user',
+  name: null,
+  email: null,
+  image: null,
+};
+
+const mockSessionResult = {
+  data: { user: mockSessionUser },
+  isPending: false,
+  error: null,
+};
+
+jest.mock('./src/lib/auth-client', () => ({
+  authClient: {
+    useSession: jest.fn(() => mockSessionResult),
+    signIn: {
+      social: jest.fn().mockResolvedValue({ data: null, error: null }),
+    },
+    signOut: jest.fn().mockResolvedValue({ data: null, error: null }),
+  },
+}));
 
 jest.mock('next/navigation', () => ({
   useRouter: jest.fn(() => ({

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AuthGuard from "@/components/AuthGuard";
-import { getAuth, onAuthStateChanged, signOut, User } from "firebase/auth";
+import { authClient } from "@/lib/auth-client";
 import { apiClient } from "@/lib/apiClient";
 
 interface WritingHabitsData {
@@ -23,7 +23,8 @@ interface HabitMemoryData {
 }
 
 export default function AccountSettings() {
-  const [user, setUser] = useState<User | null>(null);
+  const { data: session } = authClient.useSession();
+  const user = session?.user ?? null;
   const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
   const [habitMemoryEnabled, setHabitMemoryEnabled] = useState(true);
   const [habitMemory, setHabitMemory] = useState<HabitMemoryData | null>(null);
@@ -53,14 +54,6 @@ export default function AccountSettings() {
   };
 
   useEffect(() => {
-    const auth = getAuth();
-    if (auth.currentUser) {
-      setUser(auth.currentUser);
-    }
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-    });
-
     const savedTheme = localStorage.getItem("theme") as "light" | "dark" | "system" | null;
     if (savedTheme) {
       setTheme(savedTheme);
@@ -71,8 +64,6 @@ export default function AccountSettings() {
     if (savedHabit !== null) {
       setHabitMemoryEnabled(savedHabit === "true");
     }
-
-    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -102,7 +93,7 @@ export default function AccountSettings() {
 
   const isDeleteEnabled = deleteConfirmation === "DELETE";
 
-  const displayName = user?.displayName || user?.email?.split("@")[0] || "User";
+  const displayName = user?.name || user?.email?.split("@")[0] || "User";
   const email = user?.email || "No email connected";
   const initials = (displayName || "U")
     .split(" ")
@@ -111,11 +102,10 @@ export default function AccountSettings() {
     .join("")
     .slice(0, 2)
     .toUpperCase() || "U";
-  const isGoogle = user?.providerData?.some((p) => p.providerId === "google.com") ?? true;
 
   const handleLogout = async () => {
     try {
-      await signOut(getAuth());
+      await authClient.signOut();
       router.push("/login");
     } catch (err) {
       console.error(err);
@@ -126,7 +116,7 @@ export default function AccountSettings() {
     if (isDeleteEnabled) {
       try {
         await apiClient('/api/account', { method: 'DELETE' });
-        await signOut(getAuth());
+        await authClient.signOut();
         router.push("/login");
       } catch (err) {
         console.error(err);
@@ -155,9 +145,9 @@ export default function AccountSettings() {
             <h2 className="text-label-md uppercase tracking-wider text-tertiary font-medium">Profile</h2>
             <div className="bg-surface border border-border rounded-xl p-5 md:p-6 shadow-sm flex flex-col gap-5">
               <div className="flex items-center gap-4">
-                {user?.photoURL ? (
+                {user?.image ? (
                   <img
-                    src={user.photoURL}
+                    src={user.image}
                     alt={displayName}
                     className="w-16 h-16 rounded-full object-cover border border-border"
                     referrerPolicy="no-referrer"
@@ -177,7 +167,7 @@ export default function AccountSettings() {
                 <div className="flex items-center gap-2 mb-1">
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary"><path d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12Z"/><path d="M12 22V2"/><path d="M22 12H2"/><path d="M12 2C14.5013 4.73835 15.9228 8.29203 16 12C15.9228 15.708 14.5013 19.2616 12 22C9.49872 19.2616 8.07725 15.708 8 12C8.07725 8.29203 9.49872 4.73835 12 2Z"/></svg>
                   <span className="text-label-md font-medium text-primary">
-                    {isGoogle ? "Signed in via Google OAuth" : "Signed in via Firebase Auth"}
+                    Signed in via Google OAuth
                   </span>
                 </div>
                 <p className="text-caption-sm text-secondary leading-relaxed">

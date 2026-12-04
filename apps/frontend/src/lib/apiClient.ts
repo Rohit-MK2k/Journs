@@ -1,28 +1,18 @@
-import { getAuth } from 'firebase/auth';
-
 export const apiClient = async (endpoint: string, options: RequestInit = {}) => {
-  const auth = getAuth();
-  if (typeof auth?.authStateReady === 'function') {
-    await auth.authStateReady();
-  }
-  const user = auth?.currentUser;
-  
-  if (!user) {
-    throw new Error("Unauthorized: No user logged in");
-  }
-
-  const token = await user.getIdToken();
-
   const headers = {
     'Content-Type': 'application/json',
-    'Authorization': `Bearer ${token}`,
     ...options.headers,
   };
 
   const response = await fetch(endpoint, {
     ...options,
+    credentials: 'include',
     headers,
   });
+
+  if (response.status === 401) {
+    throw new Error('Unauthorized: Session expired or missing');
+  }
 
   // We do not parse json here so we can support streaming and raw responses
   // But we throw on HTTP errors

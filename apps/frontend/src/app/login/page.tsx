@@ -2,66 +2,35 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { signInWithPopup, signInWithRedirect, getRedirectResult } from "firebase/auth";
-import { auth, googleProvider } from "@/lib/firebase";
+import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. Listen for auth state changes
-    if (typeof auth?.onAuthStateChanged === 'function') {
-      const unsubscribe = auth.onAuthStateChanged((user) => {
-        if (user) {
-          router?.push?.("/");
-        }
-      });
-
-      // 2. Resolve any pending redirect result if user previously initiated redirect
-      if (typeof getRedirectResult === 'function') {
-        getRedirectResult(auth)
-          .then((credential) => {
-            if (credential?.user) {
-              router?.push?.("/");
-            }
-          })
-          .catch((error: any) => {
-            console.error("Redirect auth error:", error);
-            if (error?.code !== 'auth/popup-closed-by-user') {
-              setErrorMessage(error?.message || "Failed to complete sign-in");
-            }
-          });
-      }
-
-      return () => unsubscribe();
+    if (!isPending && session?.user) {
+      router?.push?.("/");
     }
-  }, [router]);
+  }, [isPending, session, router]);
 
   const handleLogin = async () => {
     setLoading(true);
     setErrorMessage(null);
     try {
-      // Primary authentication mode: Popup (reliable on localhost and SPAs)
-      const credential = await signInWithPopup(auth, googleProvider);
-      if (credential?.user) {
-        router.push("/");
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+      });
+      if (result?.error) {
+        setErrorMessage(result.error.message || "Failed to authenticate with Google");
+        setLoading(false);
       }
     } catch (error: any) {
       console.error("Login failed:", error);
-      // Fallback to redirect if popup was explicitly blocked by the browser
-      if (error?.code === "auth/popup-blocked") {
-        try {
-          await signInWithRedirect(auth, googleProvider);
-          return;
-        } catch (redirectError: any) {
-          console.error("Fallback redirect error:", redirectError);
-          setErrorMessage(redirectError?.message || "Sign-in failed");
-        }
-      } else if (error?.code !== "auth/popup-closed-by-user") {
-        setErrorMessage(error?.message || "Failed to authenticate with Google");
-      }
+      setErrorMessage(error?.message || "Failed to authenticate with Google");
       setLoading(false);
     }
   };
