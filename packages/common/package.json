@@ -11,7 +11,7 @@
     "test:coverage": "jest --config jest.config.js --coverage"
   },
   "dependencies": {
-    "drizzle-orm": "^0.39.3",
-    "postgres": "^3.4.5"
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.1.1"
   }
 }
