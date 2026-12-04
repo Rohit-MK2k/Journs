@@ -233,7 +233,7 @@ describe('EntriesController', () => {
         id: 'entry1',
         text: 'full text',
         attachments: [
-          { type: 'photo', filePath: 'users/user123/attachments/pic.jpg', url: 'https://storage.googleapis.com/pic.jpg' },
+          { type: 'photo', filePath: 'users/user123/attachments/pic.jpg', url: 'https://s3.example.com/pic.jpg' },
         ],
       } as any;
       service.getEntry = jest.fn().mockResolvedValue(expectedEntry);
@@ -243,6 +243,24 @@ describe('EntriesController', () => {
       expect(mockStorageProvider.getSignedReadUrl).toHaveBeenCalledWith('users/user123/attachments/pic.jpg');
       expect((result.attachments[0] as any).url).toBe('https://signed.url/image.jpg');
       expect((result.attachments[0] as any).previewUrl).toBe('https://signed.url/image.jpg');
+    });
+
+    it('should pass through attachments without filePath without invoking getSignedReadUrl', async () => {
+      const mockReq = { user: { uid: 'user123' } };
+      const expectedEntry = {
+        id: 'entry1',
+        text: 'full text',
+        attachments: [
+          { type: 'photo', url: 'https://s3.example.com/pic.jpg' },
+          { type: 'location', lat: 12.9, lng: 77.5 },
+        ],
+      } as any;
+      service.getEntry = jest.fn().mockResolvedValue(expectedEntry);
+
+      const result = await controller.getEntry(mockReq, 'entry1');
+
+      expect(mockStorageProvider.getSignedReadUrl).not.toHaveBeenCalled();
+      expect(result).toEqual(expectedEntry);
     });
   });
 });

@@ -42,13 +42,7 @@ export class EntriesController {
       const signedAttachments = await Promise.all(
         entry.attachments.map(async (att) => {
           if (att.type === 'photo' || att.type === 'voice') {
-            let filePath = (att as any).filePath;
-            if (!filePath && att.url && att.url.includes('storage.googleapis.com')) {
-              const parts = att.url.split('?')[0].split('attachments/');
-              if (parts.length > 1) {
-                filePath = `users/${req.user.uid}/attachments/${parts[1]}`;
-              }
-            }
+            const filePath = (att as any).filePath;
             if (filePath && this.storageProvider && typeof this.storageProvider.getSignedReadUrl === 'function') {
               try {
                 const signedUrl = await this.storageProvider.getSignedReadUrl(filePath);

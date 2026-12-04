@@ -11,6 +11,7 @@ export interface BaseAttachment {
 export interface VoiceAttachment extends BaseAttachment {
   type: 'voice';
   url: string;
+  filePath?: string;
   duration?: number;
   transcript?: string;
 }
@@ -18,6 +19,7 @@ export interface VoiceAttachment extends BaseAttachment {
 export interface PhotoAttachment extends BaseAttachment {
   type: 'photo';
   url: string;
+  filePath?: string;
   width?: number;
   height?: number;
 }
