@@ -2,15 +2,17 @@ import { Module, Global } from '@nestjs/common';
 import { GeminiAIProvider } from './infrastructure/providers/gemini-ai.provider';
 import { GoogleGenAI } from '@google/genai';
 
-import { FirebaseStorageProvider } from './infrastructure/providers/firebase-storage.provider';
+import { S3StorageProvider } from './infrastructure/providers/s3-storage.provider';
 import { HealthController } from './presentation/controllers/health.controller';
 import { databaseProvider, DATABASE_CONNECTION } from './infrastructure/database';
+import { betterAuthProvider, BETTER_AUTH } from './infrastructure/auth';
 
 @Global()
 @Module({
   controllers: [HealthController],
   providers: [
     databaseProvider,
+    betterAuthProvider,
     {
       provide: 'GENAI_CLIENT',
       useFactory: () => {
@@ -33,9 +35,9 @@ import { databaseProvider, DATABASE_CONNECTION } from './infrastructure/database
     },
     {
       provide: 'StorageProvider',
-      useClass: FirebaseStorageProvider,
+      useClass: S3StorageProvider,
     },
   ],
-  exports: [DATABASE_CONNECTION, 'AIProvider', 'GENAI_CLIENT', 'StorageProvider'],
+  exports: [DATABASE_CONNECTION, BETTER_AUTH, 'AIProvider', 'GENAI_CLIENT', 'StorageProvider'],
 })
 export class CommonModule {}
