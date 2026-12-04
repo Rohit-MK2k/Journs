@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module';
 import {
   HealthController,
   DomainExceptionFilter,
-  FirebaseAuthGuard,
+  BetterAuthGuard,
 } from '@journ/common';
 import { AccountController } from '@journ/account';
 import { EntriesController } from '@journ/entries';
@@ -87,12 +87,12 @@ describe('AppModule Integration', () => {
   /**
    * @testType Integration Test
    * @target AppModule
-   * @description Verifies that APP_GUARD provider token is registered with FirebaseAuthGuard.
+   * @description Verifies that APP_GUARD provider token is registered with BetterAuthGuard.
    */
-  it('should register FirebaseAuthGuard as global APP_GUARD', () => {
-    const guard = getGlobalProvider<FirebaseAuthGuard>(moduleRef, APP_GUARD);
+  it('should register BetterAuthGuard as global APP_GUARD', () => {
+    const guard = getGlobalProvider<BetterAuthGuard>(moduleRef, APP_GUARD);
     expect(guard).toBeDefined();
-    expect(guard).toBeInstanceOf(FirebaseAuthGuard);
+    expect(guard).toBeInstanceOf(BetterAuthGuard);
   });
 
   /**
@@ -109,11 +109,11 @@ describe('AppModule Integration', () => {
 
   /**
    * @testType Integration Test
-   * @target AppModule / FirebaseAuthGuard
-   * @description Verifies that calling a protected domain route like GET /entries without auth token returns 401 Unauthorized.
+   * @target AppModule / BetterAuthGuard
+   * @description Verifies that calling a protected domain route like GET /entries without session credentials returns 401 Unauthorized.
    */
   it('should reject unauthenticated request to protected route GET /entries with 401 Unauthorized', async () => {
-    const guard = getGlobalProvider<FirebaseAuthGuard>(moduleRef, APP_GUARD);
+    const guard = getGlobalProvider<BetterAuthGuard>(moduleRef, APP_GUARD);
     const mockContext = {
       switchToHttp: () => ({
         getRequest: () => ({ headers: {} }),
@@ -128,10 +128,10 @@ describe('AppModule Integration', () => {
   /**
    * @testType Integration Test
    * @target AppModule / CronController
-   * @description Verifies that @Public() endpoint POST /cron/habit-memory bypasses FirebaseAuthGuard.
+   * @description Verifies that @Public() endpoint POST /cron/habit-memory bypasses BetterAuthGuard.
    */
-  it('should permit @Public() endpoint POST /cron/habit-memory without bearer token', async () => {
-    const guard = getGlobalProvider<FirebaseAuthGuard>(moduleRef, APP_GUARD);
+  it('should permit @Public() endpoint POST /cron/habit-memory without session credentials', async () => {
+    const guard = getGlobalProvider<BetterAuthGuard>(moduleRef, APP_GUARD);
     const cronController = moduleRef.get<CronController>(CronController);
     expect(cronController).toBeDefined();
 

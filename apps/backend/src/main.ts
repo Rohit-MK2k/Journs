@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { initializeFirebaseAdmin } from '@journ/common';
 import { bootstrap } from './bootstrap';
 
 export function loadEnvironment(): void {
@@ -14,7 +13,6 @@ export function loadEnvironment(): void {
 
 export async function run(): Promise<void> {
   loadEnvironment();
-  initializeFirebaseAdmin();
   await bootstrap();
 }
 

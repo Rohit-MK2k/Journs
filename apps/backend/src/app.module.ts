@@ -3,7 +3,7 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import {
   CommonModule,
   DomainExceptionFilter,
-  FirebaseAuthGuard,
+  BetterAuthGuard,
 } from '@journ/common';
 import { AccountModule } from '@journ/account';
 import { EntriesModule } from '@journ/entries';
@@ -27,7 +27,7 @@ import { CronModule } from '@journ/cron';
     },
     {
       provide: APP_GUARD,
-      useClass: FirebaseAuthGuard,
+      useClass: BetterAuthGuard,
     },
   ],
 })

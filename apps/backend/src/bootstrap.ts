@@ -1,9 +1,27 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, INestApplication } from '@nestjs/common';
+import * as express from 'express';
+import { BETTER_AUTH, type BetterAuthInstance } from '@journ/common';
 import { AppModule } from './app.module';
 
 export async function createApp(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+
+  app.enableCors({
+    origin: true,
+    credentials: true,
+  });
+
+  const betterAuth = app.get<BetterAuthInstance>(BETTER_AUTH);
+  const server = app.getHttpAdapter().getInstance();
+
+  // Mount Better Auth before JSON body parsing so toNodeHandler reads raw streams
+  server.all('/api/auth/*', (req: express.Request, res: express.Response) => {
+    return betterAuth.handler(req, res);
+  });
+
+  server.use(express.json());
+  server.use(express.urlencoded({ extended: true }));
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -12,11 +30,6 @@ export async function createApp(): Promise<INestApplication> {
       transform: true,
     }),
   );
-
-  app.enableCors({
-    origin: true,
-    credentials: true,
-  });
 
   return app;
 }
