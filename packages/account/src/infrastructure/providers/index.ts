@@ -1,1 +1,1 @@
-export * from './firebase-auth.provider';
+export * from './better-auth-account.provider';

@@ -3,7 +3,7 @@ import { CommonModule } from '@journ/common';
 import { AccountController } from './presentation/controllers/account.controller';
 import { AccountService } from './services/account.service';
 import { PostgresAccountRepository } from './infrastructure/repositories/postgres-account.repository';
-import { FirebaseAuthProvider } from './infrastructure/providers/firebase-auth.provider';
+import { BetterAuthAccountProvider } from './infrastructure/providers/better-auth-account.provider';
 
 @Module({
   imports: [CommonModule],
@@ -15,7 +15,7 @@ import { FirebaseAuthProvider } from './infrastructure/providers/firebase-auth.p
     },
     {
       provide: 'AuthProvider',
-      useClass: FirebaseAuthProvider,
+      useClass: BetterAuthAccountProvider,
     },
     {
       provide: AccountService,
