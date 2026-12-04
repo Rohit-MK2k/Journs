@@ -6,10 +6,10 @@ import { HabitMemoryCronService } from './infrastructure/jobs/habit-memory.cron'
 import { HabitMemoryStore } from './interfaces/habit-memory-store.interface';
 import { HabitMemoryController } from './presentation/controllers/habit-memory.controller';
 import { EntriesModule, EntryRepository } from '@journ/entries';
-import { AIProvider } from '@journ/common';
+import { AIProvider, CommonModule } from '@journ/common';
 
 @Module({
-  imports: [EntriesModule, ScheduleModule.forRoot()],
+  imports: [CommonModule, EntriesModule, ScheduleModule.forRoot()],
   controllers: [HabitMemoryController],
   providers: [
     {

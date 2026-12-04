@@ -1,9 +1,7 @@
 import * as path from 'path';
 import * as readline from 'readline';
-import { getAuth } from 'firebase-admin/auth';
 import { GoogleGenAI } from '@google/genai';
 import {
-  initializeFirebaseAdmin,
   GeminiAIProvider,
   databaseProvider,
   DrizzleDatabase,
@@ -19,8 +17,6 @@ if (typeof process.loadEnvFile === 'function') {
   } catch {}
 }
 
-initializeFirebaseAdmin();
-
 function askQuestion(query: string): Promise<string> {
   const rl = readline.createInterface({
     input: process.stdin,
@@ -35,32 +31,20 @@ function askQuestion(query: string): Promise<string> {
 async function run() {
   console.log('=== Journ Force Habit Generation ===\n');
 
-  const auth = getAuth();
   const db = (databaseProvider as any).useFactory() as DrizzleDatabase;
 
-  // 1. Fetch available users from Firebase Auth and PostgreSQL
-  console.log('Fetching users from Firebase Auth and PostgreSQL...');
+  // 1. Fetch available users from PostgreSQL
+  console.log('Fetching users from PostgreSQL...');
   const userMap = new Map<string, { uid: string; email?: string; displayName?: string }>();
-
-  try {
-    const listResult = await auth.listUsers(1000);
-    for (const u of listResult.users) {
-      userMap.set(u.uid, { uid: u.uid, email: u.email, displayName: u.displayName });
-    }
-  } catch (err: any) {
-    console.warn('Could not list auth users:', err.message);
-  }
 
   try {
     const pgUsers = await db.select().from(users);
     for (const u of pgUsers) {
-      if (!userMap.has(u.id)) {
-        userMap.set(u.id, {
-          uid: u.id,
-          email: u.email ?? undefined,
-          displayName: u.name ?? undefined,
-        });
-      }
+      userMap.set(u.id, {
+        uid: u.id,
+        email: u.email ?? undefined,
+        displayName: u.name ?? undefined,
+      });
     }
   } catch (err: any) {
     console.warn('Could not list PostgreSQL users:', err.message);
@@ -69,7 +53,7 @@ async function run() {
   const usersList = Array.from(userMap.values());
 
   if (usersList.length === 0) {
-    console.error('No users found in Firebase Auth or PostgreSQL.');
+    console.error('No users found in PostgreSQL.');
     process.exit(1);
   }
 

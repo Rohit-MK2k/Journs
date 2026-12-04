@@ -1,12 +1,5 @@
 import { Test } from '@nestjs/testing';
 import { CommonModule } from '@journ/common';
-
-jest.mock('firebase-admin/auth', () => ({
-  getAuth: jest.fn(() => ({
-    listUsers: jest.fn().mockResolvedValue({ users: [] }),
-  })),
-}));
-
 import { HabitMemoryModule } from '@journ/habit-memory/habit-memory.module';
 import { HabitMemoryController } from '@journ/habit-memory/presentation/controllers/habit-memory.controller';
 import { HabitMemoryService } from '@journ/habit-memory/services/habit-memory.service';
