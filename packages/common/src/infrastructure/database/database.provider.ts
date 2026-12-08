@@ -61,7 +61,8 @@ export const databaseProvider: Provider = {
 
     // Lazy-require database driver and ORM to prevent ESM loading issues in non-database environments and tests
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const postgres = require('postgres');
+    const postgresModule = require('postgres');
+    const postgres = typeof postgresModule === 'function' ? postgresModule : postgresModule.default;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { drizzle } = require('drizzle-orm/postgres-js');
 
