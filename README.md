@@ -12,22 +12,15 @@ Journ is a private, digital journaling web application designed to lower the fri
   - [DRY Principle & Single Source of Truth](#dry-principle--single-source-of-truth)
   - [Repository Pattern](#repository-pattern)
 - [Core Features](#core-features)
-  - [Journaling & Autosave](#journaling--autosave)
-  - [Attachments & Storage Lifecycle](#attachments--storage-lifecycle)
-  - [Semantic Vector Search](#semantic-vector-search)
-  - [AI Companion Chat](#ai-companion-chat)
-  - [Habit Memory & Writing Habits Profile](#habit-memory--writing-habits-profile)
-  - [Account & Settings](#account--settings)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Environment Configuration](#environment-configuration)
-  - [Backend Environment Variables](#backend-environment-variables)
+  - [Root Environment Variables](#root-environment-variables)
   - [Frontend Environment Variables](#frontend-environment-variables)
 - [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running in Development](#running-in-development)
-  - [Building and Running in Production](#building-and-running-in-production)
+  - [Option A: Full-Stack Docker Compose (Recommended)](#option-a-full-stack-docker-compose-recommended)
+  - [Option B: Host Development](#option-b-host-development)
+  - [Non-MinIO / External S3 Usage](#non-minio--external-s3-usage)
 - [Administrative Scripts](#administrative-scripts)
 - [Testing](#testing)
 
@@ -41,148 +34,99 @@ The application is structured around clean, decoupled domain-driven design princ
 
 The backend follows a strict three-tier layered architecture:
 
-1. **Controller Layer (NestJS):** Handles incoming HTTP requests, route definitions, parameter mapping, and DTO validation via `class-validator`. Contains zero business logic.
+1. **Controller Layer (NestJS):** Handles incoming HTTP requests, route definitions, parameter mapping, signed media URL resolution, and DTO validation via `class-validator`. Contains zero business logic.
 2. **Service Layer (Domain / Business Logic):** Houses domain rules, entry mutations, vector search orchestration, companion reflection flows, and habit memory scheduling. Depends exclusively on repository and provider abstractions.
-3. **Repository & Provider Layer (Infrastructure):** Implements infrastructure contracts (`FirestoreEntryRepository`, `FirebaseStorageProvider`, `GeminiAIProvider`, `FirestoreCosineVectorSearchProvider`). Injected via the NestJS dependency injection container.
+3. **Repository & Provider Layer (Infrastructure):** Implements infrastructure contracts (`PostgresEntryRepository`, `PostgresPendingAttachmentRepository`, `PgVectorSearchProvider`, `PostgresAccountRepository`, `BetterAuthAccountProvider`, `PostgresHabitMemoryStore`, `S3StorageProvider`, `GeminiAIProvider`). Injected via the NestJS dependency injection container.
 
 ### SOLID Principles
 
-- **Single Responsibility Principle (SRP):** Each class and service manages a single concern. For example, `EntryService` manages entry business rules, `FirestoreEntryRepository` manages Firestore persistence, and `GeminiAIProvider` manages LLM interactions.
+- **Single Responsibility Principle (SRP):** Each class and service manages a single concern (e.g., `EntryService` manages entry rules, `PostgresEntryRepository` manages SQL persistence, `S3StorageProvider` manages object storage, and `GeminiAIProvider` manages LLM interactions).
 - **Open/Closed Principle (OCP):** New storage providers, vector engines, or AI backends can be plugged in by implementing their respective interfaces without modifying domain services.
-- **Liskov Substitution Principle (LSP):** Concrete repository implementations are fully interchangeable with fake or mock implementations during testing.
-- **Interface Segregation Principle (ISP):** Abstractions are kept narrow and focused (`EntryRepository`, `StorageProvider`, `VectorSearchProvider`, `HabitMemoryStore`, `AIProvider`).
+- **Liskov Substitution Principle (LSP):** Concrete repository implementations are interchangeable with fake or mock implementations during testing.
+- **Interface Segregation Principle (ISP):** Abstractions stay narrow and focused (`EntryRepository`, `PendingAttachmentRepository`, `StorageProvider`, `VectorSearchProvider`, `HabitMemoryStore`, `AccountRepository`, `AuthProvider`, `AIProvider`).
 - **Dependency Inversion Principle (DIP):** High-level domain services depend upon abstract interfaces rather than concrete infrastructure classes.
 
 ### DRY Principle & Single Source of Truth
 
-- Business rules, validation constraints, and data definitions are maintained in single authoritative locations.
-- Data structures are normalized across Firestore collections and subcollections (`users/{uid}/entries/{id}`, `users/{uid}/habitMemory`) rather than duplicated inline.
+- Business rules, validation constraints, and Drizzle database schemas live in single authoritative locations (`packages/common/src/infrastructure/database/schema.ts`).
+- Data structures are normalized across 12 PostgreSQL tables (`users`, `sessions`, `accounts`, `verifications`, `entries`, `entry_embeddings`, `entry_photos`, `entry_voices`, `entry_locations`, `pending_attachments`, `chat_messages`, `habit_memories`) with `ON DELETE CASCADE` user isolation.
 
 ### Repository Pattern
 
 The repository pattern is enforced across all data access operations:
-- **Domain Model / Entity:** Data blueprints (`Entry`, `HabitMemory`, `PendingAttachment`, `AccountSettings`).
-- **Repository Interface:** Contracts defining storage operations (`EntryRepository`, `HabitMemoryStore`, `PendingAttachmentRepository`).
-- **Concrete Repository:** Firestore-backed persistence layer implementing query execution, undefined value sanitization, and data mapping.
+- **Domain Model / Entity:** Data blueprints (`Entry`, `Attachment`, `HabitMemory`, `PendingAttachment`, `ChatSession`).
+- **Repository Interface:** Contracts defining storage operations (`EntryRepository`, `HabitMemoryStore`, `PendingAttachmentRepository`, `AccountRepository`).
+- **Concrete Repository:** Drizzle ORM / PostgreSQL repositories implementing transactions, relational loading, and data mapping.
 - **Service Layer:** Consumes data solely via repository interfaces, enabling isolated unit testing with mocks.
 
 ---
 
 ## Core Features
 
-### Journaling & Autosave
-- **Zero-Friction Writing:** The editor opens directly to today's entry with auto-focus and minimal chrome.
-- **Dual-Layer Autosave:**
-  - Local debounced caching in browser `localStorage` prevents accidental data loss during active authoring.
-  - Drafts naturally expire at calendar midnight.
-  - Explicit commit actions persist entries to the backend API and clear local staging.
-- **Intelligent Summarization:**
-  - AI generates a concise, first-person 20-30 word gist for each entry.
-  - Entries containing 20 words or fewer, or composed primarily of code blocks, skip summarization to preserve formatting and reduce unnecessary API calls.
-- **Timeline Organization:** Entries are grouped by calendar day, supporting multiple entries per day sorted newest-first.
-
-### Attachments & Storage Lifecycle
-- **Polymorphic Media:** Entries support photo attachments, voice recordings, and geographic location stamps.
-- **V4 Signed URLs:** Cloud Storage assets are delivered via expiring V4 read-signed URLs, preventing unauthorized access.
-- **Interactive Lightbox & Audio Player:** Photos can be enlarged via a modal lightbox; voice notes can be played directly via an embedded audio player.
-- **Orphan Cleanup Cron:** Uncommitted uploads are tracked in a `pending_attachments` collection. A daily cron job at 02:00 AM purges abandoned uploads from Cloud Storage, protecting active late-night drafts while eliminating storage waste.
-
-### Semantic Vector Search
-- **Native Firestore Cosine Vector Search:** Entries are embedded via Google's `gemini-embedding-2` (768 dimensions) and indexed directly in Firestore using `FieldValue.vector` and `findNearest` queries with cosine distance.
-- **Natural Language Retrieval:** Users can query by subjective meaning (e.g., "when did I feel overwhelmed at work?").
-- **Deep-Linking:** Clicking any search result card navigates directly to the dashboard with the target entry highlighted and loaded (`/?entry=<id>`).
-
-### AI Companion Chat
-- **Reflective Companion:** An interactive conversational listener powered by Gemini that provides supportive reflection based on journal context.
-- **Server-Sent Events (SSE):** Real-time token streaming for low-latency chat replies.
-- **Consent-Driven Journal Drafting:**
-  - When meaningful insights emerge during chat, the assistant drafts entry text and prompts the user for confirmation.
-  - The user chooses whether to append to today's entry or create a new entry.
-  - No text is ever committed without explicit user approval.
-- **Session Auto-Recovery:** Detects and resolves session state conflicts automatically to maintain continuous chat availability.
-- **Focused Text Experience:** Voice conversation mode is completely removed from the UI to maintain a calm, text-focused writing environment.
-
-### Habit Memory & Writing Habits Profile
-- **Ambient Calibration:** Analyzes recent entries to derive user habits:
-  - High-frequency topics and themes
-  - Emotional tone and sentiment patterns
-  - Journaling frequency and consistency
-  - Writing habits: formatting structure, depth and length, routine timing, and vocabulary
-- **Adaptive Mirroring:** The AI companion dynamically mirrors the user's preferred brevity, vocabulary, and formatting during chat.
-- **Background Computation:** Habit memory derivation runs silently after 02:00 AM to keep daytime AI behavior stable and prevent user latency.
-- **Settings Inspection Grid:** Users can inspect their derived writing habits profile via a 2x2 read-only grid on the settings page, with support for manual refreshing.
-
-### Account & Settings
-- **Google OAuth Authentication:** Streamlined sign-in via Firebase Authentication with zero manual password management.
-- **Theme Persistence:** Theme toggle (light, dark, system) with zero-flash execution via a pre-paint bootstrap script in the document head.
-- **Danger Zone Wipe:** Complete, irreversible deletion of all user records, entries, attachments, chat history, and habit memories.
+- **Journaling & Autosave:** Zero-friction editor opening straight into today's entry, debounced browser `localStorage` draft caching expiring at calendar midnight, multiple entries per day, and AI-generated 20-30 word gists (`shouldSummarize`).
+- **Attachments & Storage Lifecycle:** Photo, voice, and location attachments; direct browser-to-S3 presigned `PUT` uploads (`S3_PUBLIC_ENDPOINT`), 7-day presigned `GET` read URLs, `pending_attachments` tracking, and a 02:00 AM `AttachmentCleanupCronService` purging orphan uploads via `S3_ENDPOINT`.
+- **Semantic Vector Search:** `gemini-embedding-2` (768 dimensions) stored in PostgreSQL `pgvector` (`entry_embeddings`) with an HNSW cosine index (`GET /search?q=...`).
+- **AI Companion Chat:** Reflective SSE streaming chat (`ChatController`), consent-based draft saving (`POST /chat/draft/confirm`), and 7-day recent entry context.
+- **Habit Memory:** Daily 02:00 AM `HabitMemoryCronService` deriving topics, tone, frequency, and writing habits across PostgreSQL `users`.
+- **Account & Settings:** Application-owned Google OAuth authentication via Better Auth (`better-auth` + PostgreSQL sessions/accounts), theme toggle, and explicit-confirmation account deletion.
 
 ---
 
 ## Tech Stack
 
-### Backend
+### Backend & Packages
 - **Framework:** NestJS 10 (Express platform)
 - **Language:** TypeScript 5.4
-- **Authentication:** Firebase Admin SDK (ID token verification)
-- **Database & Storage:** Google Cloud Firestore, Google Cloud Storage
-- **AI & Embeddings:** `@google/genai` (Gemini 3.6 Flash, Gemini Embedding-2)
-- **Scheduling:** `@nestjs/schedule` (daily cron jobs)
+- **Authentication:** Better Auth (`better-auth`, Google OAuth + `bearer()` plugin)
+- **Database & Vector Search:** PostgreSQL 17 + `pgvector` via Drizzle ORM (`drizzle-orm/postgres-js`)
+- **Object Storage:** S3-compatible storage via `@aws-sdk/client-s3` & `@aws-sdk/s3-request-presigner` (Silo / MinIO-compatible in local dev; any S3-compatible store in production)
+- **AI & Embeddings:** `@google/genai` (`gemini-3.6-flash`, `gemini-embedding-2`)
+- **Scheduling:** `@nestjs/schedule` + `@Public()` HTTP cron endpoints (`/cron/*`)
 - **Validation:** `class-validator`, `class-transformer`
 
 ### Frontend
-- **Framework:** Next.js 16 (App Router)
+- **Framework:** Next.js 16 (App Router, `output: "standalone"`)
 - **Library:** React 19
 - **Language:** TypeScript 5
 - **Styling:** Tailwind CSS v4
 - **State & Data Fetching:** SWR, React hooks
-- **Authentication:** Firebase Web Client SDK 12
+- **Authentication:** `better-auth/react` (`authClient`)
 
 ---
 
 ## Project Structure
 
-```
+```text
 .
-├── .env.example               # Backend environment variables template
-├── Documentation/             # Scope, architecture, and memory change logs
-│   ├── ARCHITECTURE.md
-│   ├── SCOPE.md
-│   └── Specs/Memory/
-│       ├── change-log-1.md
-│       ├── change-log-2.md
-│       └── change-log-3.md
-├── frontend/                  # Next.js 16 App Router frontend
-│   ├── .env.local.example     # Frontend environment variables template
-│   ├── next.config.ts         # Rewrites /api/* to http://localhost:8000
-│   ├── package.json
-│   ├── src/
-│   │   ├── app/               # Routes: /, /chat, /search, /settings, /login
-│   │   ├── components/        # AuthGuard, Navigation, Lightbox, etc.
-│   │   └── lib/               # API client and Firebase web client initialization
-│   └── tsconfig.json
-├── package.json               # Root monorepo scripts & backend dependencies
-├── scripts/                   # Administrative and maintenance CLI utilities
-│   ├── force-habit-generation.ts
-│   └── reindex-entries.ts
-├── src/                       # NestJS API backend
-│   ├── account/               # Account settings and data wipe module
-│   ├── app.module.ts          # Root NestJS application module
-│   ├── chat/                  # AI companion chat & draft generation module
-│   ├── common/                # Shared errors, guards, filters, and providers
-│   ├── entries/               # Journal entries, attachments, and search module
-│   ├── habit-memory/          # Habit derivation and cron scheduling module
-│   └── main.ts                # Application bootstrap entry point
-└── tsconfig.json              # Backend TypeScript configuration
+├── .dockerignore                 # Excludes secrets, node_modules, build caches from Docker context
+├── .env.example                  # Root environment variable template
+├── docker-compose.yml            # Core stack: postgres (pgvector), migrate, backend, frontend
+├── docker-compose.override.yml   # Local-dev-only S3 store (pgsty/silo + pgsty/mc bucket init)
+├── drizzle/                      # Drizzle SQL migrations and schema snapshots
+├── drizzle.config.ts             # Drizzle Kit configuration
+├── apps/
+│   ├── backend/                  # NestJS HTTP entrypoint, bootstrap, AppModule, Dockerfile
+│   └── frontend/                 # Next.js 16 App Router UI, /api/* rewrites, Dockerfile
+├── packages/
+│   ├── common/                   # @journ/common: Drizzle DB, migrator, Better Auth, S3, Gemini AI
+│   ├── account/                  # @journ/account: account deletion & settings
+│   ├── entries/                  # @journ/entries: entries, attachments, pgvector search, cleanup cron
+│   ├── habit-memory/             # @journ/habit-memory: habit memory derivation & cron
+│   ├── chat/                     # @journ/chat: AI companion chat & draft confirmation
+│   └── cron/                     # @journ/cron: @Public() webhook triggers protected by CRON_SECRET
+├── scripts/
+│   ├── force-habit-generation.ts # CLI script to derive habit memory on demand
+│   └── reindex-entries.ts        # CLI script to backfill pgvector embeddings
+└── package.json                  # npm workspaces root & scripts
 ```
 
 ---
 
 ## Environment Configuration
 
-### Backend Environment Variables
+### Root Environment Variables
 
-Copy `.env.example` to `.env` in the project root:
+Copy `.env.example` to `.env` in the repository root:
 
 ```bash
 cp .env.example .env
@@ -190,111 +134,96 @@ cp .env.example .env
 
 | Variable | Description |
 |---|---|
-| `PORT` | Frontend application port (default: `3000`) |
-| `BACKEND_PORT` | NestJS API port (default: `8000`) |
-| `GOOGLE_APPLICATION_CREDENTIALS` | Path to Google Service Account JSON file |
-| `GCP_PROJECT_ID` | Google Cloud project identifier |
-| `GCP_REGION` | Cloud region (e.g., `us-central1`) |
-| `GENAI_LOCATION` | GenAI location identifier (e.g., `global`) |
-| `VERTEX_INDEX_ID` | Optional Vertex AI index identifier |
-| `VERTEX_INDEX_ENDPOINT_ID` | Optional Vertex AI index endpoint |
-| `VERTEX_DEPLOYED_INDEX_ID` | Optional Vertex AI deployed index identifier |
-| `VERTEX_PUBLIC_DOMAIN` | Optional Vertex AI public domain |
-| `GEMINI_API_KEY` | Google Gemini API key |
-| `FIREBASE_STORAGE_BUCKET` | Google Cloud Storage / Firebase Storage bucket name |
+| `NODE_ENV` | `development`, `test`, or `production` (outside `development`/`test`, DB, auth, and S3 fail closed on boot) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | PostgreSQL container credentials and host port (`5432`) |
+| `DATABASE_URL` | PostgreSQL connection string for host tools (`localhost:5432`; Compose overrides host to `postgres` internally) |
+| `PORT`, `BACKEND_PORT` | Frontend port (`3000`) and NestJS API port (`8000`) |
+| `BACKEND_API_URL` | Next.js `/api/auth/*` and `/api/*` rewrite target (evaluated at `next build` time; Compose sets `http://backend:8000`) |
+| `NEXT_PUBLIC_APP_URL` | Browser-facing frontend origin (`http://localhost:3000`) |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `BETTER_AUTH_TRUSTED_ORIGINS` | Better Auth session secret, canonical browser origin, and comma-separated trusted origins |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client credentials |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_API_PORT`, `MINIO_CONSOLE_PORT` | Local-dev-only Silo/MinIO credentials and ports (`9000` API, `9001` console) |
+| `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | S3-compatible storage config (`docker-compose.override.yml` sets `S3_ENDPOINT=http://minio:9000` internally and `S3_PUBLIC_ENDPOINT=http://localhost:9000` for browser presigned URLs) |
+| `GEMINI_API_KEY` | Google Gemini API key (`GCP_PROJECT_ID` + `GENAI_LOCATION` optional for Vertex AI) |
+| `CRON_SECRET` | Shared secret (`x-cron-secret` header) protecting `/cron/*` endpoints |
 
 ### Frontend Environment Variables
 
-Copy `frontend/.env.local.example` to `frontend/.env.local`:
+When running the frontend standalone outside root `.env`, copy `apps/frontend/.env.local.example` to `apps/frontend/.env.local`:
 
 ```bash
-cp frontend/.env.local.example frontend/.env.local
+cp apps/frontend/.env.local.example apps/frontend/.env.local
 ```
-
-| Variable | Description |
-|---|---|
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase Web API Key |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase Auth domain (`<project-id>.firebaseapp.com`) |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Firebase Project ID |
-| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase Storage bucket domain |
-| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase Cloud Messaging Sender ID |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase Web Application ID |
-| `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | Firebase Analytics Measurement ID (optional) |
 
 ---
 
 ## Getting Started
 
-### Prerequisites
+### Option A: Full-Stack Docker Compose (Recommended)
 
-- **Node.js:** v20.x or higher
-- **npm:** v10.x or higher
-- **Google Cloud Platform Project:**
-  - Cloud Firestore enabled
-  - Firebase Authentication configured with Google Sign-In provider
-  - Cloud Storage bucket created
-  - Service account credentials JSON with Firestore and Storage Admin permissions
-  - Gemini API key
+Prerequisites: Docker Engine + Docker Compose v2 (`docker compose`).
 
-### Installation
+1. Create `.env` from `.env.example` and fill in `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GEMINI_API_KEY`.
+2. Build and start the full local stack (`postgres` with `pgvector`, one-shot `migrate`, local-dev `minio` via `pgsty/silo`, one-shot `minio-init`, `backend`, and `frontend`):
+   ```bash
+   docker compose up -d --build
+   # or: npm run docker:up
+   ```
+3. Verify services:
+   - Web Application: `http://localhost:3000`
+   - Backend Health (direct & proxied): `http://localhost:8000/health` and `http://localhost:3000/api/health`
+   - Local S3 API & Web Console: `http://localhost:9000` and `http://localhost:9001`
+   - PostgreSQL (`pgvector`): `localhost:5432`
+4. Stop the stack (preserving volumes) or reset volumes:
+   ```bash
+   docker compose down        # or: npm run docker:down
+   docker compose down -v     # removes pgdata and miniodata volumes
+   ```
 
-Install root and backend dependencies:
+### Option B: Host Development
+
+Prerequisites: Node.js v20+, npm v10+, and running PostgreSQL (`pgvector`) + S3-compatible store.
+
+1. Install workspace dependencies:
+   ```bash
+   npm install
+   ```
+2. Apply Drizzle migrations to `DATABASE_URL`:
+   ```bash
+   npm run db:migrate
+   ```
+3. Start backend (`8000`) and frontend (`3000`) concurrently:
+   ```bash
+   npm run dev
+   ```
+   Or build and run compiled output:
+   ```bash
+   npm run build:all
+   npm run start:all
+   ```
+
+### Non-MinIO / External S3 Usage
+
+`apps/backend/Dockerfile`, `apps/frontend/Dockerfile`, and `docker-compose.yml` contain no MinIO/Silo defaults. To run without the local `docker-compose.override.yml` object store (pointing `.env` `S3_*` variables at AWS S3, Cloudflare R2, Backblaze B2, or another S3-compatible provider):
+
 ```bash
-npm install
-```
-
-Install frontend dependencies:
-```bash
-npm install --prefix frontend
-```
-
-### Running in Development
-
-Start both backend (port 8000) and frontend (port 3000) concurrently:
-```bash
-npm run dev
-```
-
-Alternatively, start services independently:
-```bash
-# Backend API
-npm run dev:backend
-
-# Frontend Web Application
-npm run dev:frontend
-```
-
-Once running:
-- Web Application: `http://localhost:3000`
-- API Endpoints: `http://localhost:8000/api`
-
-### Building and Running in Production
-
-Compile TypeScript backend and Next.js frontend:
-```bash
-npm run build:all
-```
-
-Start both compiled services:
-```bash
-npm run start:all
+docker compose -f docker-compose.yml up -d --build
 ```
 
 ---
 
 ## Administrative Scripts
 
-The repository includes CLI utilities for operational maintenance:
+Run directly from the repository root (against `DATABASE_URL` in `.env`):
 
-### 1. Reindex Entries for Vector Search
-Generates missing Gemini 768-dimensional embeddings and backfills summary metadata for existing Firestore entries:
 ```bash
+# Apply Drizzle SQL migrations (idempotent)
+npm run db:migrate
+
+# Backfill pgvector embeddings for existing PostgreSQL entries
 npm run reindex
-```
 
-### 2. Force Habit Generation
-Prompts for user selection and immediately derives topic, frequency, tone, and writing habits for the selected user, bypassing the 02:00 AM cron:
-```bash
+# Derive habit memory immediately for a selected PostgreSQL user
 npm run habit:generate
 ```
 
@@ -302,21 +231,16 @@ npm run habit:generate
 
 ## Testing
 
-The project maintains comprehensive unit and integration test coverage across both backend and frontend layers.
+Run the full monorepo test and typecheck suites across all 8 workspaces (`@journ/common`, `@journ/account`, `@journ/entries`, `@journ/habit-memory`, `@journ/chat`, `@journ/cron`, `@journ/backend`, and `@journ/frontend`):
 
-### Backend Tests (Jest)
-Runs all 30 test suites (165 tests) across domain entities, controllers, services, repositories, and utilities:
 ```bash
-npm run test
+npx tsc --noEmit
+npm run test:all
 ```
 
-Generate coverage report:
+Workspace-specific commands:
 ```bash
-npm run test:coverage
-```
-
-### Frontend Tests (Jest / React Testing Library)
-Runs all 7 test suites (38 tests) verifying page components, auth readiness, theme toggles, and habit profiles:
-```bash
-npm run test:frontend
+npm run test            # All backend & package suites
+npm run test:frontend   # Frontend Jest + React Testing Library suite
+npm run build:all       # Build all packages, backend, and Next.js frontend
 ```
