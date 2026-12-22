@@ -133,5 +133,12 @@ describe('GeminiAIProvider', () => {
     const res = await provider.processChatTurn([], 'hello', []);
     expect(res.replyText).toBe('Hi');
     expect(res.extractedDraft).toBe('draft text');
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({
+          httpOptions: { retryOptions: { attempts: 1 } },
+        }),
+      }),
+    );
   });
 });
