@@ -241,12 +241,13 @@ Respond strictly in JSON format matching the schema: { "replyText": string, "ext
 
     try {
       const response = await this.ai.models.generateContent({
-        model: 'gemini-3.6-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: prompt,
         config: {
           systemInstruction,
           responseMimeType: 'application/json',
           thinkingConfig: { thinkingBudget: 0 },
+          httpOptions: { retryOptions: { attempts: 1 } },
         },
       });
 
