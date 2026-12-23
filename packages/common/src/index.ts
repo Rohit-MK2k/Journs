@@ -3,6 +3,7 @@ export * from './errors';
 export * from './guards';
 export * from './decorators';
 export * from './infrastructure/auth';
+export * from './infrastructure/config';
 export * from './infrastructure/providers/s3-storage.provider';
 export * from './infrastructure/providers/gemini-ai.provider';
 export * from './infrastructure/database';
