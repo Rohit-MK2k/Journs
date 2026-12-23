@@ -1,4 +1,5 @@
 import { GeminiAIProvider } from '../../../src/infrastructure/providers/gemini-ai.provider';
+import { AIConfig } from '../../../src/infrastructure/config/ai-config';
 import { IChatSession, IEntry } from '../../../src/interfaces';
 
 const mockGenerateContent = jest.fn().mockResolvedValue({ text: 'mocked response' });
@@ -6,11 +7,43 @@ const mockGenAiClient = {
   models: { generateContent: mockGenerateContent },
 } as any;
 
+const createTestConfig = (): AIConfig => ({
+  defaults: {
+    responseFormat: 'text',
+  },
+  tasks: {
+    summarize: {
+      systemPrompt: 'Summarize the journal entry.',
+    },
+    chat: {
+      systemPrompt: 'Topics: {{topics}}\nFrequency: {{frequency}}\nTone: {{tone}}{{habitsInfo}}',
+    },
+    processChatTurn: {
+      responseFormat: 'json',
+      maxRetries: 0,
+      systemPrompt: 'Companion system prompt',
+      promptTemplate: '{{contextString}}{{historyString}}USER: {{newText}}',
+    },
+    extractContext: {
+      promptTemplate: 'Extract entry:\n\n{{conversationSnippet}}',
+    },
+    deriveHabitMemory: {
+      responseFormat: 'json',
+      promptTemplate: 'Analyze:\n{{textCorpus}}',
+    },
+    extractSemanticChips: {
+      promptTemplate: 'Chips for "{{query}}":\n{{documentText}}',
+    },
+  },
+});
+
 describe('GeminiAIProvider', () => {
   let provider: GeminiAIProvider;
+  let testConfig: AIConfig;
 
   beforeEach(() => {
-    provider = new GeminiAIProvider(mockGenAiClient);
+    testConfig = createTestConfig();
+    provider = new GeminiAIProvider(mockGenAiClient, testConfig);
   });
 
   afterEach(() => {
@@ -27,7 +60,15 @@ describe('GeminiAIProvider', () => {
     const longJournal = 'Today was a wonderful morning where I walked through the park, watched the sunrise, and reflected deeply on my personal growth and ongoing creative aspirations.';
     const result = await provider.summarize(longJournal);
     expect(result).toBe('summary');
-    expect(mockGenerateContent).toHaveBeenCalled();
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: 'gemini-3.6-flash',
+        config: expect.objectContaining({
+          systemInstruction: 'Summarize the journal entry.',
+          thinkingConfig: { thinkingBudget: 0 },
+        }),
+      }),
+    );
   });
 
   /**
@@ -53,10 +94,18 @@ describe('GeminiAIProvider', () => {
       id: 's1',
       uid: 'u1',
       startedAt: new Date(),
-      habitMemory: { uid: 'u1', updatedAt: new Date(), topics: [], frequency: 'low', tone: 'calm' },
+      habitMemory: { uid: 'u1', updatedAt: new Date(), topics: ['work'], frequency: 'low', tone: 'calm' },
     };
     const result = await provider.chat(session, 'hi');
     expect(result.message).toBe('hello');
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: 'gemini-3.6-flash',
+        config: expect.objectContaining({
+          systemInstruction: 'Topics: work\nFrequency: low\nTone: calm',
+        }),
+      }),
+    );
   });
 
   /**
@@ -68,6 +117,11 @@ describe('GeminiAIProvider', () => {
     mockGenerateContent.mockResolvedValueOnce({ text: 'extracted' });
     const result = await provider.extractContext('snippet');
     expect(result.text).toBe('extracted');
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contents: 'Extract entry:\n\nsnippet',
+      }),
+    );
   });
 
   /**
@@ -135,10 +189,50 @@ describe('GeminiAIProvider', () => {
     expect(res.extractedDraft).toBe('draft text');
     expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({
+        model: 'gemini-3.5-flash-lite',
         config: expect.objectContaining({
+          systemInstruction: 'Companion system prompt',
+          responseMimeType: 'application/json',
+          thinkingConfig: { thinkingBudget: 0 },
           httpOptions: { retryOptions: { attempts: 1 } },
         }),
       }),
     );
+  });
+
+  it('forwards optional generation parameters and omits undefined ones', async () => {
+    testConfig.tasks.processChatTurn.temperature = 0.4;
+    testConfig.tasks.processChatTurn.topP = 0.9;
+    testConfig.tasks.processChatTurn.maxOutputTokens = 512;
+    testConfig.tasks.processChatTurn.stopSequences = ['STOP'];
+    testConfig.tasks.processChatTurn.timeoutMs = 5000;
+    testConfig.tasks.processChatTurn.maxRetries = 2;
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({ replyText: 'Ok' }),
+    });
+
+    await provider.processChatTurn([], 'test', []);
+
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.objectContaining({
+          temperature: 0.4,
+          topP: 0.9,
+          maxOutputTokens: 512,
+          stopSequences: ['STOP'],
+          httpOptions: { timeout: 5000, retryOptions: { attempts: 3 } },
+        }),
+      }),
+    );
+
+    mockGenerateContent.mockClear();
+    mockGenerateContent.mockResolvedValueOnce({ text: 'extracted' });
+    await provider.extractContext('snippet');
+    const sentConfig = mockGenerateContent.mock.calls[0][0].config;
+    expect(sentConfig.temperature).toBeUndefined();
+    expect(sentConfig.topP).toBeUndefined();
+    expect(sentConfig.maxOutputTokens).toBeUndefined();
+    expect(sentConfig.stopSequences).toBeUndefined();
+    expect(sentConfig.httpOptions).toBeUndefined();
   });
 });
