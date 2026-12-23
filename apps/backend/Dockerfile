@@ -56,6 +56,7 @@ COPY --from=builder /app/packages/cron/package.json ./packages/cron/
 COPY --from=builder /app/packages/cron/dist ./packages/cron/dist
 COPY --from=builder /app/apps/backend/package.json ./apps/backend/
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+COPY config ./config
 COPY drizzle ./drizzle
 
 EXPOSE 8000
