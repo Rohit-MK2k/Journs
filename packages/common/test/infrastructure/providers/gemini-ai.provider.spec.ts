@@ -8,6 +8,7 @@ const mockGenAiClient = {
 } as any;
 
 const createTestConfig = (): AIConfig => ({
+  activeProvider: 'gemini',
   defaults: {
     responseFormat: 'text',
   },
@@ -189,7 +190,7 @@ describe('GeminiAIProvider', () => {
     expect(res.extractedDraft).toBe('draft text');
     expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-3.5-flash-lite',
+        model: 'gemini-3.6-flash',
         config: expect.objectContaining({
           systemInstruction: 'Companion system prompt',
           responseMimeType: 'application/json',

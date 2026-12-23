@@ -19,8 +19,7 @@ import { GoogleGenAI } from '@google/genai';
 import { Logger, Inject, Injectable } from '@nestjs/common';
 import { shouldSummarize } from '../../utils/summarization.util';
 
-const GEMINI_DEFAULT_MODEL = 'gemini-3.6-flash';
-const GEMINI_CHAT_TURN_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = 'gemini-3.6-flash';
 
 @Injectable()
 export class GeminiAIProvider implements AIProvider {
@@ -95,7 +94,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
       : undefined;
 
     const response = await this.ai.models.generateContent({
-      model: GEMINI_DEFAULT_MODEL,
+      model: GEMINI_MODEL,
       contents: message,
       config: this.buildRequestConfig(task, systemInstruction),
     });
@@ -113,7 +112,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
       : conversationSnippet;
 
     const response = await this.ai.models.generateContent({
-      model: GEMINI_DEFAULT_MODEL,
+      model: GEMINI_MODEL,
       contents,
       config: this.buildRequestConfig(task, task.systemPrompt),
     });
@@ -140,7 +139,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
       : textCorpus;
 
     const response = await this.ai.models.generateContent({
-      model: GEMINI_DEFAULT_MODEL,
+      model: GEMINI_MODEL,
       contents: prompt,
       config: this.buildRequestConfig(task, task.systemPrompt),
     });
@@ -174,7 +173,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
 
     try {
       const response = await this.ai.models.generateContent({
-        model: GEMINI_DEFAULT_MODEL,
+        model: GEMINI_MODEL,
         contents: prompt,
         config: this.buildRequestConfig(task, task.systemPrompt),
       });
@@ -194,7 +193,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
     const task = resolveTaskConfig(this.aiConfig, 'summarize');
     try {
       const response = await this.ai.models.generateContent({
-        model: GEMINI_DEFAULT_MODEL,
+        model: GEMINI_MODEL,
         contents: text,
         config: this.buildRequestConfig(task, task.systemPrompt),
       });
@@ -226,7 +225,7 @@ Adapt your response length, cadence, and formatting style to mirror the user's n
 
     try {
       const response = await this.ai.models.generateContent({
-        model: GEMINI_CHAT_TURN_MODEL,
+        model: GEMINI_MODEL,
         contents: prompt,
         config: this.buildRequestConfig(task, task.systemPrompt),
       });
