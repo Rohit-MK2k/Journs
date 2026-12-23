@@ -3,6 +3,9 @@ import * as path from 'path';
 
 export const AI_CONFIG_TOKEN = 'AI_CONFIG';
 
+export const SUPPORTED_AI_PROVIDERS = ['gemini', 'openrouter'] as const;
+export type AIProviderName = (typeof SUPPORTED_AI_PROVIDERS)[number];
+
 export const REQUIRED_AI_TASKS = [
   'summarize',
   'chat',
@@ -32,6 +35,7 @@ export interface AITaskConfig extends AIGenerationSettings {
 }
 
 export interface AIConfig {
+  activeProvider: AIProviderName;
   defaults: AIGenerationSettings;
   tasks: Record<AITaskName, AITaskConfig>;
 }
@@ -118,6 +122,15 @@ function validateGenerationSettings(obj: Record<string, unknown>, context: strin
 export function validateAIConfig(raw: unknown): AIConfig {
   if (!isPlainObject(raw)) {
     throw new Error('Invalid AI config: root must be a JSON object');
+  }
+
+  if (
+    typeof raw.activeProvider !== 'string' ||
+    !SUPPORTED_AI_PROVIDERS.includes(raw.activeProvider as AIProviderName)
+  ) {
+    throw new Error(
+      `Invalid AI config: activeProvider must be one of ${SUPPORTED_AI_PROVIDERS.join(', ')}`,
+    );
   }
 
   if (!isPlainObject(raw.defaults)) {

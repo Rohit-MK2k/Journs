@@ -10,6 +10,7 @@ import {
 } from '../../../src/infrastructure/config/ai-config';
 
 const makeValidConfig = (overrides: Record<string, unknown> = {}): AIConfig => ({
+  activeProvider: 'gemini',
   defaults: {
     temperature: 0.7,
     responseFormat: 'text',
@@ -58,6 +59,7 @@ describe('ai-config', () => {
   it('loads the repository config/ai.config.json cleanly', () => {
     const repoConfigPath = path.resolve(__dirname, '../../../../../config/ai.config.json');
     const config = loadAIConfig(repoConfigPath);
+    expect(config.activeProvider).toBe('gemini');
     expect(config.defaults.temperature).toBe(0.7);
     expect(config.defaults.topP).toBe(1);
     expect(config.defaults.maxOutputTokens).toBe(1024);
@@ -79,6 +81,11 @@ describe('ai-config', () => {
 
     const loaded = loadAIConfig();
     expect(loaded.defaults.temperature).toBe(0.3);
+  });
+
+  it('accepts openrouter as activeProvider', () => {
+    const cfg = makeValidConfig({ activeProvider: 'openrouter' });
+    expect(validateAIConfig(cfg).activeProvider).toBe('openrouter');
   });
 
   it('throws descriptive error when config file is missing', () => {
@@ -117,6 +124,16 @@ describe('ai-config', () => {
   });
 
   it.each([
+    ['missing activeProvider', () => {
+      const cfg = makeValidConfig() as any;
+      delete cfg.activeProvider;
+      return cfg;
+    }, /activeProvider must be one of gemini, openrouter/],
+    ['unsupported activeProvider', () => {
+      const cfg = makeValidConfig() as any;
+      cfg.activeProvider = 'openai';
+      return cfg;
+    }, /activeProvider must be one of gemini, openrouter/],
     ['missing task', () => {
       const cfg = makeValidConfig() as any;
       delete cfg.tasks.chat;
