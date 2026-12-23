@@ -6,6 +6,7 @@ import { S3StorageProvider } from './infrastructure/providers/s3-storage.provide
 import { HealthController } from './presentation/controllers/health.controller';
 import { databaseProvider, DATABASE_CONNECTION } from './infrastructure/database';
 import { betterAuthProvider, BETTER_AUTH } from './infrastructure/auth';
+import { AI_CONFIG_TOKEN, loadAIConfig } from './infrastructure/config';
 
 @Global()
 @Module({
@@ -30,6 +31,10 @@ import { betterAuthProvider, BETTER_AUTH } from './infrastructure/auth';
       },
     },
     {
+      provide: AI_CONFIG_TOKEN,
+      useFactory: () => loadAIConfig(),
+    },
+    {
       provide: 'AIProvider',
       useClass: GeminiAIProvider,
     },
@@ -38,6 +43,6 @@ import { betterAuthProvider, BETTER_AUTH } from './infrastructure/auth';
       useClass: S3StorageProvider,
     },
   ],
-  exports: [DATABASE_CONNECTION, BETTER_AUTH, 'AIProvider', 'GENAI_CLIENT', 'StorageProvider'],
+  exports: [DATABASE_CONNECTION, BETTER_AUTH, AI_CONFIG_TOKEN, 'AIProvider', 'GENAI_CLIENT', 'StorageProvider'],
 })
 export class CommonModule {}
