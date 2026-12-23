@@ -1,12 +1,12 @@
 import { Module, Global } from '@nestjs/common';
-import { GeminiAIProvider } from './infrastructure/providers/gemini-ai.provider';
+import { createAIProvider } from './infrastructure/providers/ai-provider.factory';
 import { GoogleGenAI } from '@google/genai';
 
 import { S3StorageProvider } from './infrastructure/providers/s3-storage.provider';
 import { HealthController } from './presentation/controllers/health.controller';
 import { databaseProvider, DATABASE_CONNECTION } from './infrastructure/database';
 import { betterAuthProvider, BETTER_AUTH } from './infrastructure/auth';
-import { AI_CONFIG_TOKEN, loadAIConfig } from './infrastructure/config';
+import { AI_CONFIG_TOKEN, AIConfig, loadAIConfig } from './infrastructure/config';
 
 @Global()
 @Module({
@@ -36,7 +36,9 @@ import { AI_CONFIG_TOKEN, loadAIConfig } from './infrastructure/config';
     },
     {
       provide: 'AIProvider',
-      useClass: GeminiAIProvider,
+      useFactory: (aiConfig: AIConfig, genAiClient: GoogleGenAI) =>
+        createAIProvider({ aiConfig, genAiClient }),
+      inject: [AI_CONFIG_TOKEN, 'GENAI_CLIENT'],
     },
     {
       provide: 'StorageProvider',
