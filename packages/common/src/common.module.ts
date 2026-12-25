@@ -1,5 +1,6 @@
 import { Module, Global } from '@nestjs/common';
 import { createAIProvider } from './infrastructure/providers/ai-provider.factory';
+import { GeminiEmbeddingProvider } from './infrastructure/providers/gemini-embedding.provider';
 import { GoogleGenAI } from '@google/genai';
 
 import { S3StorageProvider } from './infrastructure/providers/s3-storage.provider';
@@ -41,10 +42,22 @@ import { AI_CONFIG_TOKEN, AIConfig, loadAIConfig } from './infrastructure/config
       inject: [AI_CONFIG_TOKEN, 'GENAI_CLIENT'],
     },
     {
+      provide: 'EmbeddingProvider',
+      useClass: GeminiEmbeddingProvider,
+    },
+    {
       provide: 'StorageProvider',
       useClass: S3StorageProvider,
     },
   ],
-  exports: [DATABASE_CONNECTION, BETTER_AUTH, AI_CONFIG_TOKEN, 'AIProvider', 'GENAI_CLIENT', 'StorageProvider'],
+  exports: [
+    DATABASE_CONNECTION,
+    BETTER_AUTH,
+    AI_CONFIG_TOKEN,
+    'AIProvider',
+    'EmbeddingProvider',
+    'GENAI_CLIENT',
+    'StorageProvider',
+  ],
 })
 export class CommonModule {}

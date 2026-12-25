@@ -6,6 +6,7 @@ export * from './infrastructure/auth';
 export * from './infrastructure/config';
 export * from './infrastructure/providers/s3-storage.provider';
 export * from './infrastructure/providers/gemini-ai.provider';
+export * from './infrastructure/providers/gemini-embedding.provider';
 export * from './infrastructure/database';
 export * from './presentation/controllers/health.controller';
 export * from './presentation/filters/domain-exception.filter';
