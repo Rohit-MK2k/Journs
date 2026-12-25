@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { eq } from 'drizzle-orm';
 import { GoogleGenAI } from '@google/genai';
-import { databaseProvider, DrizzleDatabase, entries } from '@journ/common';
+import { databaseProvider, DrizzleDatabase, entries, GeminiEmbeddingProvider } from '@journ/common';
 import { PgVectorSearchProvider, Entry } from '@journ/entries';
 
 // Load environment variables
@@ -22,7 +22,8 @@ async function run() {
   console.log('--- Starting PostgreSQL pgvector Re-Indexing ---');
 
   const db = (databaseProvider as any).useFactory() as DrizzleDatabase;
-  const vectorSearch = new PgVectorSearchProvider(ai, db);
+  const embeddingProvider = new GeminiEmbeddingProvider(ai);
+  const vectorSearch = new PgVectorSearchProvider(embeddingProvider, db);
 
   const rows = await db.select().from(entries);
   console.log(`Found ${rows.length} total entries in PostgreSQL.`);

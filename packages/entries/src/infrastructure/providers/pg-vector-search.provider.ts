@@ -1,44 +1,23 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { GoogleGenAI } from '@google/genai';
 import { and, asc, cosineDistance, eq } from 'drizzle-orm';
 import {
   DATABASE_CONNECTION,
   type DrizzleDatabase,
+  type EmbeddingProvider,
   entries,
   entryEmbeddings,
 } from '@journ/common';
 import { VectorSearchProvider } from '../../interfaces/vector-search-provider.interface';
 import { Entry, VectorSearchResult } from '../../domain';
 
-export const CANONICAL_EMBEDDING_MODEL = 'gemini-embedding-2:768';
-
-interface EmbeddingModelConfig {
-  apiModel: string;
-  dimensions: number;
-}
-
-const EMBEDDING_MODEL_REGISTRY: Record<string, EmbeddingModelConfig> = {
-  'gemini-embedding-2:768': {
-    apiModel: 'gemini-embedding-2',
-    dimensions: 768,
-  },
-};
-
-export function resolveEmbeddingModelConfig(canonicalModel: string): EmbeddingModelConfig {
-  const config = EMBEDDING_MODEL_REGISTRY[canonicalModel];
-  if (!config) {
-    throw new Error(`Unsupported canonical embedding model: "${canonicalModel}"`);
-  }
-  return config;
-}
+export { CANONICAL_EMBEDDING_MODEL, resolveEmbeddingModelConfig } from '@journ/common';
 
 @Injectable()
 export class PgVectorSearchProvider implements VectorSearchProvider {
   private readonly logger = new Logger(PgVectorSearchProvider.name);
-  private readonly canonicalModel = CANONICAL_EMBEDDING_MODEL;
 
   constructor(
-    @Inject('GENAI_CLIENT') private readonly ai: GoogleGenAI,
+    @Inject('EmbeddingProvider') private readonly embeddingProvider: EmbeddingProvider,
     @Inject(DATABASE_CONNECTION) private readonly db: DrizzleDatabase,
   ) {}
 
@@ -49,7 +28,7 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
         return;
       }
 
-      const embedding = await this.embedText(entry.text);
+      const embedding = await this.embeddingProvider.embed(entry.text);
       if (!embedding.length) {
         this.logger.warn(
           `Skipping vector indexing for entry ${entry.id}: embedding generation returned empty`,
@@ -63,7 +42,7 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
         .values({
           entryId: entry.id,
           userId: uid,
-          model: this.canonicalModel,
+          model: this.embeddingProvider.canonicalModel,
           embedding,
           updatedAt: now,
         })
@@ -71,7 +50,7 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
           target: entryEmbeddings.entryId,
           set: {
             userId: uid,
-            model: this.canonicalModel,
+            model: this.embeddingProvider.canonicalModel,
             embedding,
             updatedAt: now,
           },
@@ -123,7 +102,7 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
         return [];
       }
 
-      const queryEmbedding = await this.embedText(query);
+      const queryEmbedding = await this.embeddingProvider.embed(query);
       if (!queryEmbedding.length) {
         this.logger.warn('Skipping semantic search: query embedding generation returned empty');
         return [];
@@ -141,7 +120,7 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
         .where(
           and(
             eq(entryEmbeddings.userId, uid),
-            eq(entryEmbeddings.model, this.canonicalModel),
+            eq(entryEmbeddings.model, this.embeddingProvider.canonicalModel),
           ),
         )
         .orderBy(asc(distanceExpr))
@@ -162,23 +141,6 @@ export class PgVectorSearchProvider implements VectorSearchProvider {
       }));
     } catch (e) {
       this.logger.error('Failed to perform pgvector semantic search', e);
-      return [];
-    }
-  }
-
-  private async embedText(text: string): Promise<number[]> {
-    const { apiModel, dimensions } = resolveEmbeddingModelConfig(this.canonicalModel);
-    try {
-      const response = await this.ai.models.embedContent({
-        model: apiModel,
-        contents: text,
-        config: {
-          outputDimensionality: dimensions,
-        },
-      });
-      return response.embeddings?.[0]?.values || [];
-    } catch (e) {
-      this.logger.error(`Failed to generate embedding with ${apiModel}`, e);
       return [];
     }
   }
