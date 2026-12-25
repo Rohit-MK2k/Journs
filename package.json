@@ -29,6 +29,7 @@
     "reindex": "ts-node scripts/reindex-entries.ts",
     "habit:generate": "ts-node scripts/force-habit-generation.ts",
     "smoke:ai": "jest --config packages/common/jest.smoke.config.js --runInBand",
+    "smoke:embedding": "jest --config packages/common/jest.smoke.config.js --runInBand embedding-provider.smoke.test.ts",
     "db:migrate": "ts-node packages/common/src/infrastructure/database/migrate.ts",
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down"
