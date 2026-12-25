@@ -1,13 +1,10 @@
-import {
-  PgVectorSearchProvider,
-  CANONICAL_EMBEDDING_MODEL,
-  resolveEmbeddingModelConfig,
-} from '../../../src/infrastructure/providers/pg-vector-search.provider';
+import { PgVectorSearchProvider } from '../../../src/infrastructure/providers/pg-vector-search.provider';
 import { Entry } from '../../../src/domain';
+import { EmbeddingProvider } from '@journ/common';
 
 describe('PgVectorSearchProvider', () => {
   let provider: PgVectorSearchProvider;
-  let mockAi: any;
+  let mockEmbeddingProvider: jest.Mocked<EmbeddingProvider>;
   let mockDb: any;
   let mockOnConflictDoUpdate: jest.Mock;
   let mockInsertValues: jest.Mock;
@@ -32,12 +29,9 @@ describe('PgVectorSearchProvider', () => {
   const sampleVector = Array.from({ length: 768 }, (_, i) => i * 0.001);
 
   beforeEach(() => {
-    mockAi = {
-      models: {
-        embedContent: jest.fn().mockResolvedValue({
-          embeddings: [{ values: sampleVector }],
-        }),
-      },
+    mockEmbeddingProvider = {
+      canonicalModel: 'gemini-embedding-2:768',
+      embed: jest.fn().mockResolvedValue(sampleVector),
     };
 
     mockOnConflictDoUpdate = jest.fn().mockResolvedValue(undefined);
@@ -63,38 +57,16 @@ describe('PgVectorSearchProvider', () => {
       }),
     };
 
-    provider = new PgVectorSearchProvider(mockAi, mockDb);
-  });
-
-  describe('canonical model mapping', () => {
-    it('translates canonical model key to SDK model string and 768 dimensions', () => {
-      const config = resolveEmbeddingModelConfig(CANONICAL_EMBEDDING_MODEL);
-      expect(CANONICAL_EMBEDDING_MODEL).toBe('gemini-embedding-2:768');
-      expect(config).toEqual({
-        apiModel: 'gemini-embedding-2',
-        dimensions: 768,
-      });
-    });
-
-    it('throws explicit error for unsupported canonical embedding model', () => {
-      expect(() => resolveEmbeddingModelConfig('unknown-model:128')).toThrow(
-        /Unsupported canonical embedding model/,
-      );
-    });
+    provider = new PgVectorSearchProvider(mockEmbeddingProvider, mockDb);
   });
 
   describe('indexEntry', () => {
-    it('embeds entry text and upserts into entry_embeddings under canonical model key', async () => {
+    it('embeds entry text and upserts into entry_embeddings under provider canonicalModel', async () => {
       const entry = makeEntry();
 
       await provider.indexEntry('user-1', entry);
 
-      expect(mockAi.models.embedContent).toHaveBeenCalledWith({
-        model: 'gemini-embedding-2',
-        contents: entry.text,
-        config: { outputDimensionality: 768 },
-      });
-
+      expect(mockEmbeddingProvider.embed).toHaveBeenCalledWith(entry.text);
       expect(mockDb.insert).toHaveBeenCalledTimes(1);
       expect(mockInsertValues).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -119,20 +91,12 @@ describe('PgVectorSearchProvider', () => {
     it('skips embedding call and DB write when entry text is blank', async () => {
       await provider.indexEntry('user-1', makeEntry({ text: '   ' }));
 
-      expect(mockAi.models.embedContent).not.toHaveBeenCalled();
+      expect(mockEmbeddingProvider.embed).not.toHaveBeenCalled();
       expect(mockDb.insert).not.toHaveBeenCalled();
     });
 
     it('skips DB insert when embedding generation returns empty array', async () => {
-      mockAi.models.embedContent.mockResolvedValueOnce({ embeddings: [{ values: [] }] });
-
-      await provider.indexEntry('user-1', makeEntry());
-
-      expect(mockDb.insert).not.toHaveBeenCalled();
-    });
-
-    it('skips DB insert when Gemini API throws during embedContent', async () => {
-      mockAi.models.embedContent.mockRejectedValueOnce(new Error('Gemini rate limit'));
+      mockEmbeddingProvider.embed.mockResolvedValueOnce([]);
 
       await provider.indexEntry('user-1', makeEntry());
 
@@ -157,11 +121,7 @@ describe('PgVectorSearchProvider', () => {
 
       const results = await provider.semanticSearch('user-1', 'work stress');
 
-      expect(mockAi.models.embedContent).toHaveBeenCalledWith({
-        model: 'gemini-embedding-2',
-        contents: 'work stress',
-        config: { outputDimensionality: 768 },
-      });
+      expect(mockEmbeddingProvider.embed).toHaveBeenCalledWith('work stress');
       expect(mockDb.select).toHaveBeenCalledTimes(1);
       expect(mockSelectWhere).toHaveBeenCalledTimes(1);
       expect(mockOrderBy).toHaveBeenCalledTimes(1);
@@ -182,16 +142,16 @@ describe('PgVectorSearchProvider', () => {
       );
     });
 
-    it('returns empty array for blank query without calling Gemini or DB', async () => {
+    it('returns empty array for blank query without calling embedding provider or DB', async () => {
       const results = await provider.semanticSearch('user-1', '   ');
 
       expect(results).toEqual([]);
-      expect(mockAi.models.embedContent).not.toHaveBeenCalled();
+      expect(mockEmbeddingProvider.embed).not.toHaveBeenCalled();
       expect(mockDb.select).not.toHaveBeenCalled();
     });
 
-    it('returns empty array when query embedding fails', async () => {
-      mockAi.models.embedContent.mockRejectedValueOnce(new Error('API error'));
+    it('returns empty array when query embedding returns empty', async () => {
+      mockEmbeddingProvider.embed.mockResolvedValueOnce([]);
 
       const results = await provider.semanticSearch('user-1', 'anxiety');
 
